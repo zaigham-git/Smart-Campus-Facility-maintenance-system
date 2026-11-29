@@ -97,7 +97,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <title>Smart Campus - Register</title>
 
-    <link rel="stylesheet" href="registercss.css">
+    <link rel="stylesheet" href="registercss.css?v=4">
 </head>
 
 <body>
@@ -116,7 +116,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <div class="form-heading">
             <h2>Create Account</h2>
-            <p>Register as a Student</p>
         </div>
 
         <?php if (!empty($error)) { ?>
@@ -162,7 +161,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     type="email"
                     id="email"
                     name="email"
-                    placeholder="name@tuf.edu.pk"
+                    placeholder="name@gmail.com"
                     value="<?php echo isset($email) ? htmlspecialchars($email) : ''; ?>"
                     required
                 >

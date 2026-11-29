@@ -154,10 +154,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         </form>
 
-        <div class="footer-text">
-            Role-based access for
-            <span>Students, Staff & Admin</span>
-        </div>
+        
 
     </div>
 

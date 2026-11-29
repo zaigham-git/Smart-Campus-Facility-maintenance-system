@@ -56,18 +56,14 @@ body {
 }
 
 .form-heading {
-    margin-bottom: 22px;
+    margin-bottom: 18px;
 }
 
 .form-heading h2 {
     color: #111827;
-    font-size: 23px;
+    font-size: 27px;
     margin-bottom: 6px;
-}
-
-.form-heading p {
-    color: #64748b;
-    font-size: 14px;
+    text-align: center;
 }
 
 .form-group {
