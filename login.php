@@ -46,6 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 header("Location: admin/dashboard.php");
                 exit;
 
+
             } elseif ($user['role'] == 'maintenance') {
 
                 header("Location: maintenance/dashboard.php");
