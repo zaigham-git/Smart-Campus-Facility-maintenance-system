@@ -128,6 +128,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Verify OTP
             </button>
 
+<?php if (isset($_SESSION['resend_message'])): ?>
+
+    <div class="forgot-message">
+        <?php
+        echo htmlspecialchars($_SESSION['resend_message']);
+        unset($_SESSION['resend_message']);
+        ?>
+    </div>
+
+<?php endif; ?>
+
+<form action="resend_otp.php" method="POST">
+
+    <button type="submit" class="resend-btn">
+        Resend OTP
+    </button>
+
+</form>
+
         </form>
 
     </div>
