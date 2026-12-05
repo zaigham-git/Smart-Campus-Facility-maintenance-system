@@ -1,3 +1,4 @@
+
 /* Color Variables */
 :root {
     --primary: #4F46E5;
@@ -118,6 +119,49 @@ body {
     box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
 }
 
+/* Password Show / Hide */
+.password-wrapper {
+    position: relative;
+}
+
+.password-wrapper .form-control {
+    padding-right: 48px;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: #64748B;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.password-toggle:hover {
+    color: var(--primary);
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+.password-toggle svg {
+    display: block;
+}
+
+.password-toggle svg[hidden] {
+    display: none;
+}
+
 /* Options Row */
 .form-options {
     display: flex;
@@ -189,9 +233,7 @@ body {
     font-weight: 600;
 }
 
-/* =========================================
-   Forgot Password & OTP Pages
-========================================= */
+/* Forgot Password & OTP Pages */
 .forgot-container {
     width: 100%;
     display: flex;
@@ -302,6 +344,7 @@ body {
     .login-container, .forgot-card {
         padding: 30px 22px;
     }
+
     .brand-header h1, .forgot-card h2 {
         font-size: 21px;
     }
@@ -328,9 +371,7 @@ body {
     text-decoration: underline;
 }
 
-
-/* ===== OTP Verification & Reset Password ===== */
-
+/* OTP Verification & Reset Password */
 .otp-container,
 .reset-container {
     width: 400px;
@@ -414,7 +455,6 @@ body {
         padding: 25px;
     }
 }
-
 
 .resend-btn {
     width: 100%;

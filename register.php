@@ -97,7 +97,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <title>Smart Campus - Register</title>
 
-    <link rel="stylesheet" href="registercss.css?v=4">
+    <link rel="stylesheet" href="registercss.css?v=5">
 </head>
 
 <body>
@@ -106,7 +106,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <div class="brand-header">
 
-            <div class="brand-logo"> <img src="include/smart campus logo.png" height="100px " alt="Smart Campus Logo"></div>
+            <div class="brand-logo">
+                <img src="include/smart campus logo.png" height="100px" alt="Smart Campus Logo">
+            </div>
 
             <h1>Smart Campus</h1>
 
@@ -172,14 +174,46 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 <label for="password">Password</label>
 
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    placeholder="Minimum 8 characters"
-                    minlength="8"
-                    required
-                >
+                <div class="password-wrapper">
+
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Minimum 8 characters"
+                        minlength="8"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-target="password"
+                        aria-label="Show password"
+                        title="Show password"
+                    >
+                        <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg"
+                             width="21" height="21" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+
+                        <svg class="icon-eye-off" xmlns="http://www.w3.org/2000/svg"
+                             width="21" height="21" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round"
+                             stroke-linejoin="round" hidden>
+                            <path d="M3 3l18 18"/>
+                            <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+                            <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a14.5 14.5 0 0 1-3 3.8"/>
+                            <path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7c1.3 0 2.5-.3 3.6-.8"/>
+                        </svg>
+                    </button>
+
+                </div>
 
             </div>
 
@@ -187,13 +221,45 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 <label for="confirm_password">Confirm Password</label>
 
-                <input
-                    type="password"
-                    id="confirm_password"
-                    name="confirm_password"
-                    placeholder="Re-enter your password"
-                    required
-                >
+                <div class="password-wrapper">
+
+                    <input
+                        type="password"
+                        id="confirm_password"
+                        name="confirm_password"
+                        placeholder="Re-enter your password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-target="confirm_password"
+                        aria-label="Show password"
+                        title="Show password"
+                    >
+                        <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg"
+                             width="21" height="21" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+
+                        <svg class="icon-eye-off" xmlns="http://www.w3.org/2000/svg"
+                             width="21" height="21" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round"
+                             stroke-linejoin="round" hidden>
+                            <path d="M3 3l18 18"/>
+                            <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+                            <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a14.5 14.5 0 0 1-3 3.8"/>
+                            <path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7c1.3 0 2.5-.3 3.6-.8"/>
+                        </svg>
+                    </button>
+
+                </div>
 
             </div>
 
@@ -212,6 +278,41 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         </div>
 
     </div>
+
+    <script>
+        document.querySelectorAll(".password-toggle").forEach(button => {
+
+            button.addEventListener("click", function () {
+
+                const input = document.getElementById(this.dataset.target);
+
+                const eyeIcon = this.querySelector(".icon-eye");
+                const eyeOffIcon = this.querySelector(".icon-eye-off");
+
+                if (input.type === "password") {
+
+                    input.type = "text";
+                    eyeIcon.hidden = true;
+                    eyeOffIcon.hidden = false;
+
+                    this.setAttribute("aria-label", "Hide password");
+                    this.title = "Hide password";
+
+                } else {
+
+                    input.type = "password";
+                    eyeIcon.hidden = false;
+                    eyeOffIcon.hidden = true;
+
+                    this.setAttribute("aria-label", "Show password");
+                    this.title = "Show password";
+
+                }
+
+            });
+
+        });
+    </script>
 
 </body>
 </html>
