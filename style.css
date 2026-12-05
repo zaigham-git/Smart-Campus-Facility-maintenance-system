@@ -414,3 +414,33 @@ body {
         padding: 25px;
     }
 }
+
+
+.resend-btn {
+    width: 100%;
+    margin-top: 12px;
+    padding: 12px;
+    background: transparent;
+    color: #2563eb;
+    border: 1px solid #2563eb;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.resend-btn:hover {
+    background: #2563eb;
+    color: white;
+}
+
+.forgot-message {
+    margin: 12px 0;
+    padding: 10px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-radius: 7px;
+    font-size: 14px;
+    text-align: center;
+}
