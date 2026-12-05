@@ -1,4 +1,3 @@
-
 <?php
 $current_page = basename($_SERVER['PHP_SELF']);
 ?>
@@ -9,7 +8,7 @@ $current_page = basename($_SERVER['PHP_SELF']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Portal | Smart Campus</title>
-    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="css/admin.css?v=6">
 </head>
 <body>
 
@@ -47,10 +46,8 @@ $current_page = basename($_SERVER['PHP_SELF']);
             <a class="<?= $current_page == 'reports.php' ? 'active' : '' ?>"
                href="reports.php">Generate Reports</a>
 
-            <a href="profile.php"
-                class="<?php echo $currentPage == 'profile.php' ? 'active' : ''; ?>">
-                My Profile
-            </a>
+            <a class="<?= $current_page == 'profile.php' ? 'active' : '' ?>"
+               href="profile.php">My Profile</a>
         </nav>
 
         <a href="logout.php" class="logout">Logout</a>
