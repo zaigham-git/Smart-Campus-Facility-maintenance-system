@@ -1,4 +1,3 @@
-
 <?php
 require_once 'includes/auth.php';
 
@@ -45,35 +44,41 @@ require_once 'includes/header.php';
 
 <div class="stats-grid">
 
-    <div class="stat-card">
+    <a class="stat-card" href="complaints.php">
         <span>Total Complaints</span>
         <h2><?= $total ?></h2>
-    </div>
+        <small class="card-link">View all complaints &rarr;</small>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card" href="complaints.php?status=Pending">
         <span>Pending</span>
         <h2><?= $pending ?></h2>
-    </div>
+        <small class="card-link">View pending &rarr;</small>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card" href="complaints.php?status=In+Progress">
         <span>In Progress</span>
         <h2><?= $progress ?></h2>
-    </div>
+        <small class="card-link">View in progress &rarr;</small>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card" href="complaints.php?status=Resolved">
         <span>Resolved</span>
         <h2><?= $resolved ?></h2>
-    </div>
+        <small class="card-link">View resolved &rarr;</small>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card" href="manage_users.php?role=student">
         <span>Total Students</span>
         <h2><?= $students ?></h2>
-    </div>
+        <small class="card-link">View students &rarr;</small>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card" href="manage_users.php?role=maintenance">
         <span>Maintenance Staff</span>
         <h2><?= $staff ?></h2>
-    </div>
+        <small class="card-link">View staff &rarr;</small>
+    </a>
 
 </div>
 
@@ -93,13 +98,16 @@ require_once 'includes/header.php';
                     <th>Priority</th>
                     <th>Status</th>
                     <th>Date</th>
+                    <th></th>
                 </tr>
             </thead>
 
             <tbody>
             <?php if ($recent->num_rows > 0): ?>
                 <?php while ($row = $recent->fetch_assoc()): ?>
-                    <tr>
+                    <!-- Poori row par click karne se complaint ki details khulti hain -->
+                    <tr class="clickable-row"
+                        onclick="window.location.href='complaint_details.php?id=<?= $row['id'] ?>'">
                         <td>#<?= $row['id'] ?></td>
                         <td><?= htmlspecialchars($row['student_name']) ?></td>
                         <td><?= htmlspecialchars($row['category']) ?></td>
@@ -110,10 +118,13 @@ require_once 'includes/header.php';
                             </span>
                         </td>
                         <td><?= date('d M Y', strtotime($row['created_at'])) ?></td>
+                        <td>
+                            <a href="complaint_details.php?id=<?= $row['id'] ?>">View</a>
+                        </td>
                     </tr>
                 <?php endwhile; ?>
             <?php else: ?>
-                <tr><td colspan="6">No complaints submitted yet.</td></tr>
+                <tr><td colspan="7" class="empty">No complaints submitted yet.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>

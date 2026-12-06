@@ -1095,6 +1095,302 @@ details > div {
 }
 
 /* ============================================================
+   14b. BUILDINGS & ROOMS PAGE (locations.php)
+============================================================ */
+
+/* Dono form cards barabar height ke, button neeche ek line me */
+.form-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-card form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.form-card form .primary-btn {
+    margin-top: auto;
+    align-self: flex-start;
+}
+
+/* Card ka title + chhoti si description */
+.form-card-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 16px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.form-card-head h3 {
+    margin-bottom: 2px;
+}
+
+.card-subtitle {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* Title ke saath rangeen icon */
+.form-icon {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    position: relative;
+}
+
+.form-icon::after {
+    content: "";
+    position: absolute;
+    inset: 11px;
+    background: var(--primary);
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
+
+.form-icon.building { --icon: var(--i-building); }
+
+.form-icon.room {
+    --icon: var(--i-plus);
+    background: var(--accent-soft);
+}
+
+.form-icon.room::after {
+    background: var(--accent);
+}
+
+/* Room Name + Room Number ek hi line me */
+.form-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px;
+}
+
+/* Field ke neeche chhoti si hint */
+.field-hint {
+    margin: 8px 0 22px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+/* Table: room number badge + total count */
+.count-badge {
+    background: var(--primary-soft);
+    color: var(--primary);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.room-badge {
+    display: inline-block;
+    min-width: 52px;
+    text-align: center;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #F1F5F9;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+}
+
+/* ============================================================
+   14c. CLICKABLE DASHBOARD (cards + rows)
+============================================================ */
+
+/* Stat card ab link hai */
+a.stat-card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+a.stat-card:hover {
+    border-color: var(--c);
+}
+
+/* Card ke neeche "View ... ->" jo hover par saaf dikhta hai */
+.card-link {
+    display: block;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--c);
+    opacity: 0.55;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+a.stat-card:hover .card-link {
+    opacity: 1;
+    transform: translateX(3px);
+}
+
+/* Table ki row par click */
+.clickable-row {
+    cursor: pointer;
+}
+
+.clickable-row:hover td {
+    background: var(--primary-soft);
+}
+
+/* ============================================================
+   14d. FILTER TABS (complaints.php, manage_users.php)
+============================================================ */
+.filter-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.filter-tabs a {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.filter-tabs a:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.filter-tabs a.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #FFFFFF;
+    box-shadow: var(--shadow-primary);
+}
+
+/* complaint_details se "Update Status" par aane par wo row highlight ho */
+tr:target td {
+    background: var(--warning-soft);
+    transition: background 1s ease;
+}
+
+/* ============================================================
+   14e. COMPLAINT DETAILS PAGE (admin/complaint_details.php)
+============================================================ */
+.back-link {
+    display: inline-block;
+    margin-bottom: 14px;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 13.5px;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    color: var(--primary);
+}
+
+.page-heading .status {
+    font-size: 13px;
+    padding: 7px 14px;
+}
+
+.details-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 20px;
+    align-items: start;
+}
+
+/* (Reports page wala "p" style yahan lagu na ho) */
+.content-card > p.detail-text {
+    display: block;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border-bottom: none;
+    color: var(--text-soft);
+    line-height: 1.7;
+}
+
+.content-card > p.detail-text.remarks {
+    background: var(--success-soft);
+    color: #166534;
+    padding: 14px 16px;
+    border-radius: 12px;
+}
+
+.detail-subheading {
+    margin-top: 24px;
+}
+
+.detail-image {
+    display: block;
+    max-width: 100%;
+    max-height: 360px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+}
+
+.info-list > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--border);
+}
+
+.info-list > div:last-child {
+    border-bottom: none;
+}
+
+.info-list span {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+}
+
+.info-list strong {
+    color: var(--text);
+    font-size: 14.5px;
+}
+
+.info-list small {
+    color: var(--muted);
+}
+
+.detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+@media (max-width: 1100px) {
+    .details-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ============================================================
    15. RESPONSIVE (tablet + mobile)
 ============================================================ */
 @media (max-width: 1100px) {

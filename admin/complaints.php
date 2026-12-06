@@ -1,4 +1,3 @@
-
 <?php
 require_once 'includes/auth.php';
 
@@ -69,27 +68,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$complaints = $conn->query(
-    "SELECT c.*, u.name AS student_name,
-            l.location_name, b.building_name,
-            staff.name AS staff_name
-     FROM complaints c
-     JOIN users u ON c.student_id = u.id
-     JOIN locations l ON c.location_id = l.id
-     JOIN buildings b ON l.building_id = b.id
-     LEFT JOIN users staff ON c.assigned_to = staff.id
-     ORDER BY c.created_at DESC"
-);
+// ===== Status filter (dashboard ke cards se aata hai, jaise ?status=Pending) =====
+$filter_options = ['Pending', 'In Progress', 'Resolved'];
+$filter = $_GET['status'] ?? '';
+
+if (!in_array($filter, $filter_options, true)) {
+    $filter = '';   // ghalat ya khali value = saari complaints
+}
+
+$sql = "SELECT c.*, u.name AS student_name,
+               l.room_number, l.location_name, b.building_name,
+               staff.name AS staff_name
+        FROM complaints c
+        JOIN users u ON c.student_id = u.id
+        JOIN locations l ON c.location_id = l.id
+        JOIN buildings b ON l.building_id = b.id
+        LEFT JOIN users staff ON c.assigned_to = staff.id";
+
+if ($filter !== '') {
+    $sql .= " WHERE c.status = ?";
+}
+
+$sql .= " ORDER BY c.created_at DESC";
+
+$list = $conn->prepare($sql);
+
+if ($filter !== '') {
+    $list->bind_param("s", $filter);
+}
+
+$list->execute();
+$complaints = $list->get_result();
+$list->close();
 
 require_once 'includes/header.php';
 ?>
 
 <section class="page-heading">
     <div>
-        <h1>All Complaints</h1>
+        <h1><?= $filter ? htmlspecialchars($filter) . ' Complaints' : 'All Complaints' ?></h1>
         <p>Review complaints and manage their priority and status.</p>
     </div>
 </section>
+
+<!-- Filter tabs -->
+<div class="filter-tabs">
+    <a href="complaints.php" class="<?= $filter === '' ? 'active' : '' ?>">All</a>
+
+    <?php foreach ($filter_options as $option): ?>
+        <a href="complaints.php?status=<?= urlencode($option) ?>"
+           class="<?= $filter === $option ? 'active' : '' ?>">
+            <?= $option ?>
+        </a>
+    <?php endforeach; ?>
+</div>
 
 <div class="content-card">
 
@@ -114,11 +146,18 @@ require_once 'includes/header.php';
             </thead>
 
             <tbody>
+            <?php if ($complaints->num_rows === 0): ?>
+                <tr><td colspan="5" class="empty">No complaints found.</td></tr>
+            <?php endif; ?>
+
             <?php while ($row = $complaints->fetch_assoc()): ?>
-                <tr>
+                <tr id="complaint-<?= $row['id'] ?>">
                     <td>
-                        #<?= $row['id'] ?><br>
-                        <?= htmlspecialchars($row['student_name']) ?>
+                        <a href="complaint_details.php?id=<?= $row['id'] ?>">#<?= $row['id'] ?></a><br>
+                        <?= htmlspecialchars($row['student_name']) ?><br>
+                        <span class="status <?= strtolower(str_replace(' ', '-', $row['status'])) ?>">
+                            <?= htmlspecialchars($row['status']) ?>
+                        </span>
                     </td>
 
                     
@@ -167,7 +206,10 @@ require_once 'includes/header.php';
 
                     <td>
                         <?= htmlspecialchars($row['building_name']) ?><br>
-                        <?= htmlspecialchars($row['location_name']) ?>
+                        <small>
+                            Room <?= htmlspecialchars($row['room_number'] ?? '-') ?>
+                            - <?= htmlspecialchars($row['location_name']) ?>
+                        </small>
                     </td>
 
                     <td>
