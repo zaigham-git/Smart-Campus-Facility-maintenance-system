@@ -1,4 +1,3 @@
-
 <?php
 require_once 'includes/auth.php';
 
@@ -6,11 +5,11 @@ $message = "";
 $error = "";
 
 // Fetch buildings and locations
-$sql = "SELECT locations.id, locations.location_name,
+$sql = "SELECT locations.id, locations.room_number, locations.location_name,
                buildings.building_name
         FROM locations
         JOIN buildings ON locations.building_id = buildings.id
-        ORDER BY buildings.building_name";
+        ORDER BY buildings.building_name, locations.room_number";
 
 $locations = $conn->query($sql);
 
@@ -167,8 +166,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php while ($loc = $locations->fetch_assoc()): ?>
                 <option value="<?php echo $loc['id']; ?>">
                     <?php echo htmlspecialchars(
-                        $loc['building_name'] . ' - ' .
-                        $loc['location_name']
+                        $loc['building_name'] . ' - Room ' .
+                        $loc['room_number'] . ' (' .
+                        $loc['location_name'] . ')'
                     ); ?>
                 </option>
             <?php endwhile; ?>

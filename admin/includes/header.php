@@ -1,5 +1,12 @@
 <?php
 $current_page = basename($_SERVER['PHP_SELF']);
+
+// Sidebar avatar ke liye admin ki profile photo (agar lagi ho)
+$header_stmt = $conn->prepare("SELECT profile_image FROM users WHERE id = ?");
+$header_stmt->bind_param("i", $user_id);
+$header_stmt->execute();
+$header_photo = $header_stmt->get_result()->fetch_assoc()['profile_image'] ?? null;
+$header_stmt->close();
 ?>
 
 <!DOCTYPE html>
@@ -8,7 +15,7 @@ $current_page = basename($_SERVER['PHP_SELF']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Portal | Smart Campus</title>
-    <link rel="stylesheet" href="css/admin.css?v=6">
+    <link rel="stylesheet" href="css/admin.css?v=8">
 </head>
 <body>
 
@@ -17,15 +24,22 @@ $current_page = basename($_SERVER['PHP_SELF']);
     <aside class="sidebar">
         <div class="brand">Smart Campus</div>
 
-        <div class="user-info">
+        <!-- Photo / naam par click = My Profile -->
+        <a href="profile.php" class="user-info" title="Open my profile">
             <div class="avatar">
-                <?= strtoupper(substr($_SESSION['name'], 0, 1)) ?>
+                <?php if ($header_photo): ?>
+                    <!-- Photo lagi hai to photo -->
+                    <img src="../<?= htmlspecialchars($header_photo) ?>" alt="Profile photo">
+                <?php else: ?>
+                    <!-- Warna naam ka pehla harf -->
+                    <?= strtoupper(substr($_SESSION['name'], 0, 1)) ?>
+                <?php endif; ?>
             </div>
             <div>
                 <strong><?= htmlspecialchars($_SESSION['name']) ?></strong>
                 <small>Administrator</small>
             </div>
-        </div>
+        </a>
 
         <nav>
             <a class="<?= $current_page == 'dashboard.php' ? 'active' : '' ?>"

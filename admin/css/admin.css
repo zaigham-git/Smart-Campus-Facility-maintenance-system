@@ -166,8 +166,8 @@ button:focus-visible {
 .logo h2::before,
 .sidebar > .brand:not(:has(h2))::before {
     content: "";
-    width: 46px;
-    height: 46px;
+    width: 50px;
+    height: 50px;
     flex-shrink: 0;
     border-radius: 50%;
     background: url("../../include/Smart Campus Logo.png") center / contain no-repeat;
@@ -186,7 +186,7 @@ button:focus-visible {
 
 .brand p,
 .logo p {
-    margin: 0 0 0 57px;
+    margin: 0 0 0 61px;
     font-size: 11.5px;
     font-weight: 500;
     color: #A5B4FC;
@@ -910,8 +910,11 @@ form button {
     border-bottom: 1px solid var(--side-line);
 }
 
-/* Sidebar ke andar admin ka naam + avatar */
+/* Sidebar ke andar admin ka naam + avatar (click = My Profile) */
 .sidebar .user-info {
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -922,18 +925,33 @@ form button {
     border-radius: 14px;
 }
 
+/* Avatar logo (50px) se chhota rakha hai: 34px */
 .avatar {
-    width: 40px;
-    height: 40px;
+    width: 34px;
+    height: 34px;
     flex-shrink: 0;
     border-radius: 50%;
+    overflow: hidden;
     background: linear-gradient(135deg, var(--primary-light), var(--accent));
     color: #FFFFFF;
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 16px;
+    font-size: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+}
+
+/* Profile photo gol frame me poori fit */
+.avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.sidebar .user-info:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(165, 180, 252, 0.45);
 }
 
 .sidebar .user-info strong {
@@ -1387,6 +1405,336 @@ tr:target td {
 @media (max-width: 1100px) {
     .details-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* "View Details ->" link (All Complaints table) */
+.row-link {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 12.5px;
+}
+
+/* ============================================================
+   14g. ROOMS TABLE: Edit / Delete (locations.php)
+============================================================ */
+.rooms-table .actions-col {
+    width: 170px;
+    text-align: right;
+}
+
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.row-actions form {
+    margin: 0;
+}
+
+.action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.action-btn.edit {
+    color: var(--primary);
+}
+
+.action-btn.edit:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    text-decoration: none;
+}
+
+.action-btn.delete {
+    color: var(--danger);
+}
+
+.action-btn.delete:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+}
+
+.action-btn.save {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #FFFFFF;
+}
+
+.action-btn.save:hover {
+    background: var(--primary-dark);
+}
+
+.action-btn.cancel {
+    color: var(--muted);
+}
+
+.action-btn.cancel:hover {
+    background: #F1F5F9;
+    text-decoration: none;
+}
+
+/* Edit mode wali row */
+.editing-row td {
+    background: var(--primary-soft) !important;
+}
+
+.editing-row input,
+.editing-row select {
+    width: 100%;
+    padding: 8px 12px;
+    background-color: #FFFFFF;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+}
+
+.editing-row select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 32px;
+    background-image: var(--i-arrow);
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px;
+}
+
+.editing-row input:focus,
+.editing-row select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.editing-row button {
+    margin-top: 0;
+}
+
+/* ============================================================
+   16. PROFILE PAGE (Admin, Student, Maintenance - teeno same)
+============================================================ */
+.profile-layout {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+}
+
+.profile-layout .content-card {
+    max-width: none;
+    margin-bottom: 0;
+}
+
+/* ----- Left card: photo + naam ----- */
+.profile-summary {
+    position: relative;
+    overflow: hidden;
+    text-align: center;
+    padding: 32px 24px 26px;
+}
+
+/* Card ke upar rangeen patti */
+.profile-summary::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 86px;
+    background: linear-gradient(120deg, #4338CA, var(--primary-light), var(--accent));
+}
+
+.profile-avatar {
+    position: relative;
+    width: 104px;
+    height: 104px;
+    margin: 14px auto 14px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    color: #FFFFFF;
+    font-size: 40px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 5px solid var(--card);
+    box-shadow: var(--shadow-md);
+}
+
+.profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;   /* photo khinchti nahi, gol frame me fit hoti hai */
+}
+
+.profile-summary > h2 {
+    font-size: 20px;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.profile-summary > p.profile-email,
+.profile-summary > p.photo-hint,
+.profile-summary > p.profile-meta {
+    display: block;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.profile-summary > p.profile-email {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13.5px;
+    word-break: break-all;
+}
+
+.role-badge {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Upload / Remove buttons */
+.photo-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.photo-actions form {
+    margin: 0;
+}
+
+form label.photo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 9px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--primary);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+form label.photo-btn::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    -webkit-mask: var(--i-plus) center / contain no-repeat;
+    mask: var(--i-plus) center / contain no-repeat;
+}
+
+form label.photo-btn:hover {
+    background: var(--primary-dark);
+    transform: translateY(-1px);
+}
+
+.photo-actions .remove-photo-btn {
+    margin: 0;
+    padding: 9px 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--danger);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.photo-actions .remove-photo-btn:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+}
+
+.profile-summary > p.photo-hint {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.profile-summary > p.profile-meta {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border);
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+/* ----- Right card: form ----- */
+.profile-heading {
+    padding-bottom: 16px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.profile-heading h2 {
+    font-size: 19px;
+}
+
+.profile-heading p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+}
+
+.form-grid + .update-btn {
+    margin-top: 26px;
+}
+
+@media (max-width: 1100px) {
+    .profile-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-grid + .update-btn {
+        width: 100%;
     }
 }
 

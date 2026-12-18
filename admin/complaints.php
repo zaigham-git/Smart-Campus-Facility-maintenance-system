@@ -151,7 +151,9 @@ require_once 'includes/header.php';
             <?php endif; ?>
 
             <?php while ($row = $complaints->fetch_assoc()): ?>
-                <tr id="complaint-<?= $row['id'] ?>">
+                <!-- Row par click = complaint details (form wale hisse par click se nahi) -->
+                <tr id="complaint-<?= $row['id'] ?>" class="clickable-row"
+                    data-href="complaint_details.php?id=<?= $row['id'] ?>">
                     <td>
                         <a href="complaint_details.php?id=<?= $row['id'] ?>">#<?= $row['id'] ?></a><br>
                         <?= htmlspecialchars($row['student_name']) ?><br>
@@ -160,48 +162,13 @@ require_once 'includes/header.php';
                         </span>
                     </td>
 
-                    
-<td>
-    <strong>
-        <?= htmlspecialchars($row['category']) ?>
-    </strong>
-
-    <br>
-
-    <small>
-        <?= htmlspecialchars($row['priority']) ?> priority
-    </small>
-
-    <details style="margin-top:10px;">
-        <summary style="color:#4F46E5; cursor:pointer;">
-            View Details
-        </summary>
-
-        <div style="margin-top:10px; max-width:220px;">
-
-            <p>
-                <strong>Description:</strong><br>
-
-                <?= nl2br(htmlspecialchars($row['description'])) ?>
-            </p>
-
-            <?php if (!empty($row['image_path'])): ?>
-
-                <br>
-
-                <a href="../student/<?= htmlspecialchars($row['image_path']) ?>"
-                   target="_blank"
-                   style="color:#4F46E5;">
-
-                    View Complaint Image
-
-                </a>
-
-            <?php endif; ?>
-
-        </div>
-    </details>
-</td>
+                    <td>
+                        <strong><?= htmlspecialchars($row['category']) ?></strong><br>
+                        <small><?= htmlspecialchars($row['priority']) ?> priority</small><br>
+                        <a href="complaint_details.php?id=<?= $row['id'] ?>" class="row-link">
+                            View Details &rarr;
+                        </a>
+                    </td>
 
 
                     <td>
@@ -253,5 +220,20 @@ require_once 'includes/header.php';
 
 </main>
 </div>
+
+<script>
+// Row par click karne se complaint details khulti hain.
+// Lekin agar click dropdown, button ya link par ho to row wala kaam nahi hota,
+// taa ke Status/Priority badalna normal tarah chalta rahe.
+document.querySelectorAll('tr[data-href]').forEach(function (row) {
+    row.addEventListener('click', function (event) {
+        if (event.target.closest('a, button, select, input, form')) {
+            return;
+        }
+        window.location.href = row.dataset.href;
+    });
+});
+</script>
+
 </body>
 </html>
