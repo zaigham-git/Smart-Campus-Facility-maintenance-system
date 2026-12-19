@@ -1,7 +1,8 @@
-
 <?php
-
-session_start();
+ob_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once 'config/db.php';
 require_once 'config/mail.php';
@@ -10,7 +11,7 @@ $message = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $email = trim($_POST['email'] ?? '');
+    $email = strtolower(trim($_POST['email'] ?? ''));
 
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
@@ -18,66 +19,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
 
-        $stmt = $conn->prepare("
-            SELECT id FROM users WHERE email = ?
-        ");
-
-        $stmt->bind_param("s", $email);
-        $stmt->execute();
-
-        $user = $stmt->get_result()->fetch_assoc();
-
-        if ($user) {
-
-            // Remove previous OTP requests for this email
-            $delete = $conn->prepare("
-                DELETE FROM password_resets WHERE email = ?
+        try {
+            $stmt = $conn->prepare("
+                SELECT id FROM users WHERE email = ?
             ");
+            $stmt->execute([$email]);
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            $delete->bind_param("s", $email);
-            $delete->execute();
+            if ($user) {
 
-            // Generate 6 digit OTP
-            $otp = (string) random_int(100000, 999999);
+                // Remove previous OTP requests for this email
+                $delete = $conn->prepare("
+                    DELETE FROM password_resets WHERE email = ?
+                ");
+                $delete->execute([$email]);
 
-            // Hash OTP before saving
-            $otpHash = password_hash($otp, PASSWORD_DEFAULT);
+                // Generate 6 digit OTP
+                $otp = (string) random_int(100000, 999999);
 
-            // Expiry after 5 minutes
-            $insert = $conn->prepare("
-                INSERT INTO password_resets
-                (email, otp_hash, expires_at)
-                VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))
-            ");
+                // Hash OTP before saving
+                $otpHash = password_hash($otp, PASSWORD_DEFAULT);
 
-            $insert->bind_param("ss", $email, $otpHash);
+                // Expiry after 5 minutes (PostgreSQL syntax)
+                $insert = $conn->prepare("
+                    INSERT INTO password_resets
+                    (email, otp_hash, expires_at)
+                    VALUES (?, ?, NOW() + INTERVAL '5 minutes')
+                ");
 
-            if ($insert->execute()) {
+                if ($insert->execute([$email, $otpHash])) {
 
-                if (sendOTPEmail($email, $otp)) {
+                    if (sendOTPEmail($email, $otp)) {
 
-                    $_SESSION['otp_email'] = $email;
+                        $_SESSION['otp_email'] = $email;
 
-                    header("Location: verify_otp.php");
-                    exit();
+                        header("Location: verify_otp.php");
+                        exit();
 
-                } else {
+                    } else {
 
-                    $delete = $conn->prepare("
-                        DELETE FROM password_resets WHERE email = ?
-                    ");
+                        $delete = $conn->prepare("
+                            DELETE FROM password_resets WHERE email = ?
+                        ");
+                        $delete->execute([$email]);
 
-                    $delete->bind_param("s", $email);
-                    $delete->execute();
-
-                    $message = "Unable to send email. Please try again later.";
+                        $message = "Unable to send email. Please try again later.";
+                    }
                 }
+
+            } else {
+
+                // Do not reveal whether an account exists
+                $message = "If this email is registered, an OTP will be sent.";
             }
-
-        } else {
-
-            // Do not reveal whether an account exists
-            $message = "If this email is registered, an OTP will be sent.";
+        } catch (PDOException $e) {
+            $message = "Database error: " . $e->getMessage();
         }
     }
 }

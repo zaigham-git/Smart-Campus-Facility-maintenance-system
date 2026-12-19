@@ -1,7 +1,8 @@
-
 <?php
-
-session_start();
+ob_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once 'config/db.php';
 
@@ -10,7 +11,7 @@ if (
     !isset($_SESSION['reset_verified']) ||
     $_SESSION['reset_verified'] !== true
 ) {
-    header("Location: forgot_password.php");
+    header("Location: forget_password.php");
     exit();
 }
 
@@ -33,65 +34,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
 
-        // Check that OTP verification is still valid
-        $check = $conn->prepare("
-            SELECT id
-            FROM password_resets
-            WHERE email = ?
-            AND verified = 1
-            AND expires_at > NOW()
-            ORDER BY id DESC
-            LIMIT 1
-        ");
-
-        $check->bind_param("s", $email);
-        $check->execute();
-
-        $record = $check->get_result()->fetch_assoc();
-
-        if (!$record) {
-
-            $message = "Your OTP verification has expired. Please try again.";
-
-        } else {
-
-            // Hash new password
-            $hashedPassword = password_hash(
-                $password,
-                PASSWORD_DEFAULT
-            );
-
-            $update = $conn->prepare("
-                UPDATE users
-                SET password = ?
+        try {
+            // Check that OTP verification is still valid (PDO)
+            $check = $conn->prepare("
+                SELECT id
+                FROM password_resets
                 WHERE email = ?
+                AND verified = 1
+                AND expires_at > NOW()
+                ORDER BY id DESC
+                LIMIT 1
             ");
+            $check->execute([$email]);
+            $record = $check->fetch(PDO::FETCH_ASSOC);
 
-            $update->bind_param("ss", $hashedPassword, $email);
+            if (!$record) {
 
-            if ($update->execute() && $update->affected_rows > 0) {
-
-                // Delete used OTP
-                $delete = $conn->prepare("
-                    DELETE FROM password_resets
-                    WHERE email = ?
-                ");
-
-                $delete->bind_param("s", $email);
-                $delete->execute();
-
-                unset($_SESSION['otp_email']);
-                unset($_SESSION['reset_verified']);
-
-                $_SESSION['password_reset_success'] = true;
-
-                header("Location: login.php");
-                exit();
+                $message = "Your OTP verification has expired. Please try again.";
 
             } else {
 
-                $message = "Unable to update password. Please try again.";
+                // Hash new password
+                $hashedPassword = password_hash(
+                    $password,
+                    PASSWORD_DEFAULT
+                );
+
+                $update = $conn->prepare("
+                    UPDATE users
+                    SET password = ?
+                    WHERE email = ?
+                ");
+
+                if ($update->execute([$hashedPassword, $email]) && $update->rowCount() > 0) {
+
+                    // Delete used OTP
+                    $delete = $conn->prepare("
+                        DELETE FROM password_resets
+                        WHERE email = ?
+                    ");
+                    $delete->execute([$email]);
+
+                    unset($_SESSION['otp_email']);
+                    unset($_SESSION['reset_verified']);
+
+                    $_SESSION['password_reset_success'] = true;
+
+                    header("Location: login.php");
+                    exit();
+
+                } else {
+
+                    $message = "Unable to update password. Please try again.";
+                }
             }
+        } catch (PDOException $e) {
+            $message = "Database error: " . $e->getMessage();
         }
     }
 }

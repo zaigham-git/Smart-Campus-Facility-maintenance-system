@@ -1,59 +1,63 @@
-
 <?php
-
-session_start();
+ob_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once('config/db.php');
 
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $email = trim($_POST['email']);
+    $email = strtolower(trim($_POST['email']));
     $password = $_POST['password'];
 
-    // Step 1: Find user by email
-    $sql = "SELECT * FROM users WHERE email = ?";
+    try {
+        // Step 1: Find user by email (PDO)
+        $sql = "SELECT * FROM users WHERE email = ?";
+        $stmt = $conn->prepare($sql);
+        $stmt->execute([$email]);
 
-    $stmt = mysqli_prepare($conn, $sql);
+        // Step 2: Check if user exists
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    mysqli_stmt_bind_param($stmt, "s", $email);
+        if ($user) {
 
-    mysqli_stmt_execute($stmt);
+            // Step 3: Verify password
+            if (password_verify($password, $user['password'])) {
 
-    $result = mysqli_stmt_get_result($stmt);
+                // Step 4: Create session
+                session_regenerate_id(true);
 
-    // Step 2: Check if user exists
-    if ($user = mysqli_fetch_assoc($result)) {
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['name'] = $user['name'];
+                $_SESSION['role'] = $user['role'];
 
-        // Step 3: Verify password
-        if (password_verify($password, $user['password'])) {
+                // Step 5: Redirect according to role
+                if ($user['role'] == 'student') {
 
-            // Step 4: Create session
-            session_regenerate_id(true);
+                    header("Location: student/dashboard.php");
+                    exit;
 
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['name'] = $user['name'];
-            $_SESSION['role'] = $user['role'];
+                } elseif ($user['role'] == 'admin') {
 
-            // Step 5: Redirect according to role
-            if ($user['role'] == 'student') {
+                    header("Location: admin/dashboard.php");
+                    exit;
 
-                header("Location: student/dashboard.php");
-                exit;
+                } elseif ($user['role'] == 'maintenance') {
 
-            } elseif ($user['role'] == 'admin') {
+                    header("Location: Maintenance/dashboard.php");
+                    exit;
 
-                header("Location: admin/dashboard.php");
-                exit;
+                } else {
 
-            } elseif ($user['role'] == 'maintenance') {
+                    $error = "Invalid user role.";
 
-                header("Location: maintenance/dashboard.php");
-                exit;
+                }
 
             } else {
 
-                $error = "Invalid user role.";
+                $error = "Incorrect email or password.";
 
             }
 
@@ -62,14 +66,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $error = "Incorrect email or password.";
 
         }
-
-    } else {
-
-        $error = "Incorrect email or password.";
-
+    } catch (PDOException $e) {
+        $error = "Database error: " . $e->getMessage();
     }
-
-    mysqli_stmt_close($stmt);
 }
 
 ?>

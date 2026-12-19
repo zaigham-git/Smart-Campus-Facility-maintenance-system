@@ -1,7 +1,8 @@
-
 <?php
-
-session_start();
+ob_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once 'config/db.php';
 require_once 'config/mail.php';
@@ -38,56 +39,53 @@ $otp = (string) random_int(100000, 999999);
 // Hash OTP
 $otpHash = password_hash($otp, PASSWORD_DEFAULT);
 
-// Delete previous OTP
-$delete = $conn->prepare("
-    DELETE FROM password_resets WHERE email = ?
-");
+try {
+    // Delete previous OTP
+    $delete = $conn->prepare("
+        DELETE FROM password_resets WHERE email = ?
+    ");
+    $delete->execute([$email]);
 
-$delete->bind_param("s", $email);
-$delete->execute();
+    // Insert new OTP with 5 minutes expiry (PostgreSQL syntax)
+    $insert = $conn->prepare("
+        INSERT INTO password_resets
+        (email, otp_hash, expires_at, attempts)
+        VALUES (?, ?, NOW() + INTERVAL '5 minutes', 0)
+    ");
 
-// Insert new OTP with 5 minutes expiry
-$insert = $conn->prepare("
-    INSERT INTO password_resets
-    (email, otp_hash, expires_at, attempts)
-    VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE), 0)
-");
+    if ($insert->execute([$email, $otpHash])) {
 
-$insert->bind_param("ss", $email);
+        if (sendOTPEmail($email, $otp)) {
 
-if ($insert->execute()) {
+            $_SESSION['otp_last_sent_at'] = time();
 
-    if (sendOTPEmail($email, $otp)) {
+            // Clear previous verification status
+            unset($_SESSION['reset_verified']);
 
-        $_SESSION['otp_last_sent_at'] = time();
+            $_SESSION['resend_message'] =
+                "A new OTP has been sent to your email address.";
 
-        // Clear previous verification status
-        unset($_SESSION['reset_verified']);
+        } else {
 
-        $_SESSION['resend_message'] =
-            "A new OTP has been sent to your email address.";
+            // Remove OTP if email sending fails
+            $delete = $conn->prepare("
+                DELETE FROM password_resets WHERE email = ?
+            ");
+            $delete->execute([$email]);
+
+            $_SESSION['resend_message'] =
+                "Unable to send OTP. Please try again later.";
+        }
 
     } else {
 
-        // Remove OTP if email sending fails
-        $delete = $conn->prepare("
-            DELETE FROM password_resets WHERE email = ?
-        ");
-
-        $delete->bind_param("s", $email);
-        $delete->execute();
-
         $_SESSION['resend_message'] =
-            "Unable to send OTP. Please try again later.";
+            "Unable to generate OTP. Please try again.";
     }
-
-} else {
-
-    $_SESSION['resend_message'] =
-        "Unable to generate OTP. Please try again.";
+} catch (PDOException $e) {
+    $_SESSION['resend_message'] = "Database error: " . $e->getMessage();
 }
 
 header("Location: verify_otp.php");
 exit();
-
 ?>

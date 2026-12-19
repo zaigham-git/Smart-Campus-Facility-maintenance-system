@@ -1,7 +1,8 @@
-
 <?php
-
-session_start();
+ob_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once 'config/db.php';
 
@@ -35,54 +36,42 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     } else {
 
-        // 3. Check if email already exists
-        $sql = "SELECT id FROM users WHERE email = ?";
+        try {
+            // 3. Check if email already exists (PDO)
+            $sql = "SELECT id FROM users WHERE email = ?";
+            $stmt = $conn->prepare($sql);
+            $stmt->execute([$email]);
 
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("s", $email);
-        $stmt->execute();
+            if ($stmt->fetch()) {
 
-        $result = $stmt->get_result();
-
-        if ($result->num_rows > 0) {
-
-            $error = "This email is already registered.";
-
-        } else {
-
-            // 4. Hash password
-            $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-
-            // 5. Insert user into database
-            $role = "student";
-
-            $sql = "INSERT INTO users (name, email, password, role)
-                    VALUES (?, ?, ?, ?)";
-
-            $insert = $conn->prepare($sql);
-
-            $insert->bind_param(
-                "ssss",
-                $name,
-                $email,
-                $hashed_password,
-                $role
-            );
-
-            if ($insert->execute()) {
-
-                $success = "Registration successful! You can now login.";
+                $error = "This email is already registered.";
 
             } else {
 
-                $error = "Registration failed. Please try again.";
+                // 4. Hash password
+                $hashed_password = password_hash($password, PASSWORD_DEFAULT);
 
+                // 5. Insert user into database (PDO)
+                $role = "student";
+
+                $sql = "INSERT INTO users (name, email, password, role)
+                        VALUES (?, ?, ?, ?)";
+
+                $insert = $conn->prepare($sql);
+
+                if ($insert->execute([$name, $email, $hashed_password, $role])) {
+
+                    $success = "Registration successful! You can now login.";
+
+                } else {
+
+                    $error = "Registration failed. Please try again.";
+
+                }
             }
-
-            $insert->close();
+        } catch (PDOException $e) {
+            $error = "Database error: " . $e->getMessage();
         }
-
-        $stmt->close();
     }
 }
 
