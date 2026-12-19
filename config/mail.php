@@ -22,7 +22,7 @@ function sendOTPEmail($recipientEmail, $otp)
         $mail->Username   = 'smartcampushelpcenter@gmail.com';
 
         // Your Gmail App Password (bina spaces ke)
-        $mail->Password   = 'ttesjnppzwnonbay';
+       $mail->Password = 'xhgkvcbhqvjwtype';
 
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = 587;
