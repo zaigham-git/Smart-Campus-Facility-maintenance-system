@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../include/notify.php';
 require_once 'includes/auth.php';
 
 $error = "";
@@ -58,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-    // ===== 2. STATUS & PRIORITY UPDATE KARNA =====
+    // ===== 2. STATUS & PRIORITY UPDATE KARNA (+ Student Notification) =====
     } else {
 
         $complaint_id = (int)($_POST['complaint_id'] ?? 0);
@@ -76,13 +77,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "Invalid complaint data selected.";
         } else {
             try {
-                $update = $conn->prepare(
-                    "UPDATE complaints SET status = ?, priority = ? WHERE id = ?"
-                );
-                if ($update->execute([$new_status, $new_priority, $complaint_id])) {
-                    $success = "Complaint #$complaint_id updated successfully.";
+                // Update se pehle student_id, category aur purana status fetch karein
+                $info = $conn->prepare("SELECT student_id, category, status, priority FROM complaints WHERE id = ?");
+                $info->execute([$complaint_id]);
+                $complaint = $info->fetch(PDO::FETCH_ASSOC);
+
+                if (!$complaint) {
+                    $error = "Complaint not found.";
                 } else {
-                    $error = "Could not update complaint.";
+                    $update = $conn->prepare(
+                        "UPDATE complaints SET status = ?, priority = ? WHERE id = ?"
+                    );
+                    if ($update->execute([$new_status, $new_priority, $complaint_id])) {
+                        // Student ko notification bhejein
+                        sendNotification(
+                            $conn,
+                            $complaint['student_id'],
+                            $complaint_id,
+                            "Your {$complaint['category']} complaint (#$complaint_id) status has been updated to: $new_status (Priority: $new_priority)."
+                        );
+
+                        $success = "Complaint #$complaint_id updated successfully.";
+                    } else {
+                        $error = "Could not update complaint.";
+                    }
                 }
             } catch (PDOException $e) {
                 $error = "Database error: " . $e->getMessage();

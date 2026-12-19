@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../include/notify.php';
 require_once 'includes/auth.php';
 
 $error = "";
@@ -33,6 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $update = $conn->prepare(
                     "UPDATE complaints SET assigned_to = ? WHERE id = ?"
                 );
+                sendNotification(
+    $conn,
+    $staff_id,
+    $complaint_id,
+    "Complaint #$complaint_id has been assigned to you by Admin."
+);
 
                 if ($update->execute([$staff_id, $complaint_id])) {
 

@@ -1,6 +1,6 @@
 <?php
 require_once 'includes/auth.php';
-
+require_once __DIR__ . '/../include/notify.php';
 $message = "";
 $error = "";
 
@@ -116,6 +116,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $location_id,
                         $room
                     ])) {
+                        $new_complaint_id = $conn->lastInsertId();
+notifyAllAdmins(
+    $conn,
+    $new_complaint_id,
+    "New $category complaint (#$new_complaint_id) submitted by " . ($_SESSION['name'] ?? 'a student') . "."
+);
                         header("Location: my_complaints.php?success=1");
                         exit;
                     } else {
