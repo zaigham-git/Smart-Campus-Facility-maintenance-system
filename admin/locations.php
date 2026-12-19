@@ -10,29 +10,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $building = trim($_POST['building_name'] ?? '');
 
-        if ($building === '') {
-            $error = "Enter a building name.";
+        if ($building === '') {$error = "Enter a building name.";
         } else {
 
             try {
                 // STEP 1: Check karo ke yeh building pehle se mojood to nahi
-                $check = $conn->prepare(
+                $check =$conn->prepare(
                     "SELECT id FROM buildings WHERE building_name = ? LIMIT 1"
                 );
                 $check->execute([$building]);
-                $already_exists = (bool) $check->fetch();
+                $already_exists = (bool)$check->fetch();
 
                 if ($already_exists) {
                     $error = "Building \"$building\" already exists. Duplicate buildings are not allowed.";
                 } else {
 
                     // STEP 2: Insert karo (database ki UNIQUE restriction bhi backup ke taur par hai)
-                    $stmt = $conn->prepare(
+                    $stmt =$conn->prepare(
                         "INSERT INTO buildings (building_name) VALUES (?)"
                     );
 
-                    if ($stmt->execute([$building])) {
-                        $success = "Building added successfully.";
+                    if ($stmt->execute([$building])) {$success = "Building added successfully.";
                     } else {
                         $error = "Could not add building.";
                     }
@@ -54,34 +52,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $room_number = trim($_POST['room_number'] ?? '');
         $location = trim($_POST['location_name'] ?? '');   // room ka naam
 
-        if ($building_id <= 0 || $room_number === '' || $location === '') {
-            $error = "Select a building and enter both room name and room number.";
-        } elseif (strlen($room_number) > 20) {
-            $error = "Room number can be at most 20 characters.";
+        if ($building_id <= 0 \vert{}\vert{}$room_number === '' || $location === '') {$error = "Select a building and enter both room name and room number.";
+        } elseif (strlen($room_number) > 20) {$error = "Room number can be at most 20 characters.";
         } else {
 
             try {
                 // STEP 1: Check karo ke isi building me yeh room number pehle se to nahi
-                $check = $conn->prepare(
+                $check =$conn->prepare(
                     "SELECT id FROM locations
                      WHERE building_id = ? AND room_number = ?
                      LIMIT 1"
                 );
-                $check->execute([$building_id, $room_number]);
-                $already_exists = (bool) $check->fetch();
+                $check->execute([$building_id,$room_number]);
+                $already_exists = (bool)$check->fetch();
 
-                if ($already_exists) {
-                    $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
+                if ($already_exists) {$error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
                 } else {
 
                     // STEP 2: Insert karo (database ki UNIQUE restriction bhi backup ke taur par hai)
-                    $stmt = $conn->prepare(
+                    $stmt =$conn->prepare(
                         "INSERT INTO locations (building_id, room_number, location_name)
                          VALUES (?, ?, ?)"
                     );
 
-                    if ($stmt->execute([$building_id, $room_number, $location])) {
-                        $success = "Room added successfully.";
+                    if ($stmt->execute([$building_id,$room_number, $location])) {$success = "Room added successfully.";
                     } else {
                         $error = "Could not add room.";
                     }
@@ -89,10 +83,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             } catch (PDOException $e) {
                 // '23505' = PostgreSQL ka "unique_violation" (Duplicate entry) error code
-                if ($e->getCode() == '23505') {
-                    $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
+                if ($e->getCode() == '23505') {$error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
                 } else {
                     $error = "Could not add room.";
+                }
+            }
+        }
+
+    } elseif (isset($_POST['edit_location'])) {
+
+        $location_id = (int)($_POST['location_id'] ?? 0);
+        $building_id = (int)($_POST['building_id'] ?? 0);
+        $room_number = trim($_POST['room_number'] ?? '');
+        $location = trim($_POST['location_name'] ?? '');
+
+        if ($location_id <= 0 || $building_id <= 0 \vert{}\vert{}$room_number === '' || $location === '') {$error = "Select a building and enter both room name and room number.";
+        } elseif (strlen($room_number) > 20) {$error = "Room number can be at most 20 characters.";
+        } else {
+
+            try {
+                // Check: kya is building mein kisi aur room ka yeh same number pehle se mojood hai?
+                $check =$conn->prepare(
+                    "SELECT id FROM locations
+                     WHERE building_id = ? AND room_number = ? AND id != ?
+                     LIMIT 1"
+                );
+                $check->execute([$building_id, $room_number,$location_id]);
+                $already_exists = (bool)$check->fetch();
+
+                if ($already_exists) {$error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
+                } else {
+
+                    $stmt =$conn->prepare(
+                        "UPDATE locations
+                         SET building_id = ?, room_number = ?, location_name = ?
+                         WHERE id = ?"
+                    );
+
+                    if ($stmt->execute([$building_id, $room_number,$location, $location_id])) {$success = "Room updated successfully.";
+                    } else {
+                        $error = "Could not update room.";
+                    }
+                }
+
+            } catch (PDOException $e) {
+                if ($e->getCode() == '23505') {$error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
+                } else {
+                    $error = "Could not update room.";
                 }
             }
         }
@@ -100,18 +137,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 try {
-    $buildingsStmt = $conn->query(
+    $buildingsStmt =$conn->query(
         "SELECT id, building_name FROM buildings ORDER BY building_name"
     );
-    $buildings = $buildingsStmt->fetchAll(PDO::FETCH_ASSOC);
+    $buildings =$buildingsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $locationsStmt = $conn->query(
-        "SELECT l.room_number, l.location_name, b.building_name
+    $locationsStmt =$conn->query(
+        "SELECT l.id, l.building_id, l.room_number, l.location_name, b.building_name
          FROM locations l
          JOIN buildings b ON l.building_id = b.id
          ORDER BY b.building_name, l.room_number"
     );
-    $all_locations = $locationsStmt->fetchAll(PDO::FETCH_ASSOC);
+    $all_locations =$locationsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (PDOException $e) {
     die("Database error: " . $e->getMessage());
@@ -175,7 +212,7 @@ require_once 'includes/header.php';
             <select id="building_id" name="building_id" required>
                 <option value="">Select Building</option>
 
-                <?php foreach ($buildings as $b): ?>
+                <?php foreach ($buildings as$b): ?>
                     <option value="<?= $b['id'] ?>">
                         <?= htmlspecialchars($b['building_name']) ?>
                     </option>
@@ -222,12 +259,13 @@ require_once 'includes/header.php';
                     <th>Building</th>
                     <th>Room Name</th>
                     <th>Room No.</th>
+                    <th>Action</th>
                 </tr>
             </thead>
 
             <tbody>
                 <?php if (!empty($all_locations)): ?>
-                    <?php foreach ($all_locations as $loc): ?>
+                    <?php foreach ($all_locations as$loc): ?>
                         <tr>
                             <td><?= htmlspecialchars($loc['building_name']) ?></td>
                             <td><?= htmlspecialchars($loc['location_name']) ?></td>
@@ -236,17 +274,49 @@ require_once 'includes/header.php';
                                     <?= htmlspecialchars($loc['room_number'] ?? '-') ?>
                                 </span>
                             </td>
+                            <td>
+                                <button type="button"
+                                        class="small-btn"
+                                        onclick='openEditRoomModal(
+                                            <?= (int)$loc['id'] ?>,
+                                            <?= (int)$loc['building_id'] ?>,
+                                            <?= json_encode($loc['location_name']) ?>,
+                                            <?= json_encode($loc['room_number'] ?? '') ?>
+                                        )'>
+                                    Edit
+                                </button>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
-                    <tr><td colspan="3" class="empty">No rooms added yet.</td></tr>
+                    <tr><td colspan="4" class="empty">No rooms added yet.</td></tr>
                 <?php endif; ?>
             </tbody>
         </table>
     </div>
 </div>
 
-</main>
-</div>
-</body>
-</html>
+<!-- ===== Edit Room Modal ===== -->
+<div id="editRoomModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; width:100%; max-width:440px; border-radius:12px; padding:24px; box-shadow:0 15px 35px rgba(0,0,0,0.2);">
+        <h3 style="margin:0 0 6px; color:#1f2937;">Edit Room Details</h3>
+        <p style="margin:0 0 18px; color:#6b7280; font-size:14px;">
+            Update the building/department, room name, or room number.
+        </p>
+
+        <form method="POST" autocomplete="off">
+            <input type="hidden" name="location_id" id="edit_location_id">
+
+            <label for="edit_building_id" style="display:block; margin-bottom:6px; font-weight:600; font-size:14px; color:#374151;">
+                Building / Department
+            </label>
+            <select id="edit_building_id" name="building_id" required
+                    style="width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; margin-bottom:14px; box-sizing:border-box;">
+                <?php foreach ($buildings as$b): ?>
+                    <option value="<?= $b['id'] ?>">
+                        <?= htmlspecialchars($b['building_name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+
+            <label for="edit_location_name" style="display:block;
