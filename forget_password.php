@@ -49,11 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($insert->execute([$email, $otpHash])) {
 
-                    if (sendOTPEmail($email, $otp)) {
+                    $mailResult = sendOTPEmail($email, $otp);
+
+                    if ($mailResult === true) {
 
                         $_SESSION['otp_email'] = $email;
 
-                        header("Location: verify_otp.php");
+                        header("Location: verify_otp");
                         exit();
 
                     } else {
@@ -63,7 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ");
                         $delete->execute([$email]);
 
-                        $message = "Unable to send email. Please try again later.";
+                        // Exact error dekhne ke liye
+                        $message = "Unable to send email: " . $mailResult;
                     }
                 }
 
@@ -125,7 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
 
         <p class="back-login">
-            <a href="login.php">Back to Login</a>
+            <a href="login">Back to Login</a>
         </p>
 
     </div>

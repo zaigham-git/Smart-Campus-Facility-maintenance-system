@@ -55,6 +55,6 @@ function sendOTPEmail($recipientEmail, $otp)
 
     } catch (Exception $e) {
         error_log("Mailer Error: " . $mail->ErrorInfo);
-        return false;
+        return $mail->ErrorInfo;
     }
 }
