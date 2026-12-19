@@ -5,6 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once 'config/db.php';
+require_once 'config/mail.php';
 
 $error = "";
 $success = "";
@@ -36,41 +37,54 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     } else {
 
-        try {
-            // 3. Check if email already exists (PDO)
-            $sql = "SELECT id FROM users WHERE email = ?";
-            $stmt = $conn->prepare($sql);
-            $stmt->execute([$email]);
+        // 3. Domain check (gmai.com jaisi typos pakarne ke liye)
+        $domain = substr(strrchr($email, "@"), 1);
+        if (!checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A')) {
 
-            if ($stmt->fetch()) {
+            $error = "This email domain does not exist. Please enter a correct email.";
 
-                $error = "This email is already registered.";
+        } else {
 
-            } else {
+            try {
+                // 4. Check if email already exists (PDO)
+                $sql = "SELECT id FROM users WHERE email = ?";
+                $stmt = $conn->prepare($sql);
+                $stmt->execute([$email]);
 
-                // 4. Hash password
-                $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+                if ($stmt->fetch()) {
 
-                // 5. Insert user into database (PDO)
-                $role = "student";
-
-                $sql = "INSERT INTO users (name, email, password, role)
-                        VALUES (?, ?, ?, ?)";
-
-                $insert = $conn->prepare($sql);
-
-                if ($insert->execute([$name, $email, $hashed_password, $role])) {
-
-                    $success = "Registration successful! You can now login.";
+                    $error = "This email is already registered.";
 
                 } else {
 
-                    $error = "Registration failed. Please try again.";
+                    // 5. Generate 6-digit OTP & send email
+                    $otp = (string) random_int(100000, 999999);
+                    $mailResult = sendRegisterOTPEmail($email, $otp);
 
+                    if ($mailResult === true) {
+
+                        // User ka data temporarily session mein save karein
+                        $_SESSION['pending_register'] = [
+                            'name'       => $name,
+                            'email'      => $email,
+                            'password'   => password_hash($password, PASSWORD_DEFAULT),
+                            'role'       => 'student',
+                            'otp_hash'   => password_hash($otp, PASSWORD_DEFAULT),
+                            'expires_at' => time() + 300 // 5 minutes
+                        ];
+
+                        header("Location: verify_register_otp");
+                        exit();
+
+                    } else {
+
+                        $error = "Unable to send verification email. Please enter a correct email address.";
+
+                    }
                 }
+            } catch (PDOException $e) {
+                $error = "Database error: " . $e->getMessage();
             }
-        } catch (PDOException $e) {
-            $error = "Database error: " . $e->getMessage();
         }
     }
 }
@@ -96,7 +110,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <div class="brand-header">
 
             <div class="brand-logo">
-                <img src="include/smart campus logo.png" height="100px" alt="Smart Campus Logo">
+                <img src="include/Smart Campus Logo.png" height="100px" alt="Smart Campus Logo">
             </div>
 
             <h1>Smart Campus</h1>
@@ -122,7 +136,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <div class="message success">
                 <?php echo htmlspecialchars($success); ?>
                 <br>
-                <a href="login.php">Go to Login</a>
+                <a href="login">Go to Login</a>
             </div>
 
         <?php } ?>
@@ -262,7 +276,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             Already have an account?
 
-            <a href="login.php">Login</a>
+            <a href="login">Login</a>
 
         </div>
 
