@@ -19,7 +19,7 @@ function sendOTPEmail($recipientEmail, $otp)
         $mail->SMTPAuth   = true;
 
         // Your Gmail Address
-        $mail->Username   = 'smartcampushelpcenter@gmail.com';
+        $mail->Username   = 'zaighamalvi.official@gmail.com';
 
         // Your Gmail App Password (bina spaces ke)
        $mail->Password = 'xhgkvcbhqvjwtype';
