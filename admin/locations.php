@@ -4,6 +4,20 @@ require_once 'includes/auth.php';
 $error = "";
 $success = "";
 
+// Room Name dropdown ke options
+$room_types = [
+    'Class',
+    'Lab',
+    'Office',
+    'Seminar Hall',
+    'Auditorium',
+    'Kitchen',
+    'Store Room',
+    'Washrooms',
+    'Studio',
+    'Musical Room'
+];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['add_building'])) {
@@ -52,10 +66,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $building_id = (int)($_POST['building_id'] ?? 0);
         $room_number = trim($_POST['room_number'] ?? '');
-        $location = trim($_POST['location_name'] ?? '');   // room ka naam
+        $location = trim($_POST['location_name'] ?? '');
 
-        if ($building_id <= 0 || $room_number === '' || $location === '') {
-            $error = "Select a building and enter both room name and room number.";
+        if ($building_id <= 0 || $room_number === '' || !in_array($location, $room_types, true)) {
+            $error = "Select a building, a valid room name, and enter the room number.";
         } elseif (strlen($room_number) > 20) {
             $error = "Room number can be at most 20 characters.";
         } else {
@@ -88,7 +102,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
             } catch (PDOException $e) {
-                // '23505' = PostgreSQL ka "unique_violation" (Duplicate entry) error code
                 if ($e->getCode() == '23505') {
                     $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
                 } else {
@@ -104,8 +117,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $room_number = trim($_POST['room_number'] ?? '');
         $location = trim($_POST['location_name'] ?? '');
 
-        if ($location_id <= 0 || $building_id <= 0 || $room_number === '' || $location === '') {
-            $error = "Select a building and enter both room name and room number.";
+        if ($location_id <= 0 || $building_id <= 0 || $room_number === '' || !in_array($location, $room_types, true)) {
+            $error = "Select a building, a valid room name, and enter the room number.";
         } elseif (strlen($room_number) > 20) {
             $error = "Room number can be at most 20 characters.";
         } else {
@@ -231,13 +244,18 @@ require_once 'includes/header.php';
                 <?php endforeach; ?>
             </select>
 
-            <!-- Room Name pehle, Room Number baad me (ek hi line me) -->
+            <!-- Room Name (dropdown) pehle, Room Number baad me -->
             <div class="form-row">
                 <div>
                     <label for="location_name">Room Name</label>
-                    <input type="text" id="location_name" name="location_name"
-                           placeholder="e.g. Computer Lab"
-                           autocomplete="off" required>
+                    <select id="location_name" name="location_name" required>
+                        <option value="">Select Room Name</option>
+                        <?php foreach ($room_types as $type): ?>
+                            <option value="<?= htmlspecialchars($type) ?>">
+                                <?= htmlspecialchars($type) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
 
                 <div>
@@ -334,8 +352,15 @@ require_once 'includes/header.php';
             <label for="edit_location_name" style="display:block; margin-bottom:6px; font-weight:600; font-size:14px; color:#374151;">
                 Room Name
             </label>
-            <input type="text" id="edit_location_name" name="location_name" required
-                   style="width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; margin-bottom:14px; box-sizing:border-box;">
+            <select id="edit_location_name" name="location_name" required
+                    style="width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; margin-bottom:14px; box-sizing:border-box;">
+                <option value="">Select Room Name</option>
+                <?php foreach ($room_types as $type): ?>
+                    <option value="<?= htmlspecialchars($type) ?>">
+                        <?= htmlspecialchars($type) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
 
             <label for="edit_room_number" style="display:block; margin-bottom:6px; font-weight:600; font-size:14px; color:#374151;">
                 Room Number
