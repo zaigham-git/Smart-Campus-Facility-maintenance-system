@@ -19,4 +19,9 @@ if (is_file($file)) {
 }
 
 http_response_code(404);
-echo "404 Not Found";
+echo "404 Not Found<br>";
+echo "URI: " . htmlspecialchars($uri) . "<br>";
+echo "Looking for: " . htmlspecialchars($file) . "<br>";
+echo "Admin folder files: <pre>";
+print_r(scandir(__DIR__ . '/../admin'));
+echo "</pre>";
