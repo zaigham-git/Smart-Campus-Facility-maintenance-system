@@ -1,34 +1,34 @@
-
 <?php
 require_once 'includes/auth.php';
 
-// Complaint statistics
-$sql = "SELECT
-        COUNT(*) AS total,
-        SUM(status = 'Pending') AS pending,
-        SUM(status = 'In Progress') AS in_progress,
-        SUM(status = 'Resolved') AS resolved
-        FROM complaints
-        WHERE student_id = ?";
+try {
+    // Complaint statistics (PDO + PostgreSQL compatible)
+    $sql = "SELECT
+            COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE status = 'Pending') AS pending,
+            COUNT(*) FILTER (WHERE status = 'In Progress') AS in_progress,
+            COUNT(*) FILTER (WHERE status = 'Resolved') AS resolved
+            FROM complaints
+            WHERE student_id = ?";
 
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([$user_id]);
+    $stats = $stmt->fetch(PDO::FETCH_ASSOC);
 
-$stats = $stmt->get_result()->fetch_assoc();
+    // Recent complaints
+    $sql = "SELECT id, category, status, priority, created_at
+            FROM complaints
+            WHERE student_id = ?
+            ORDER BY created_at DESC
+            LIMIT 5";
 
-// Recent complaints
-$sql = "SELECT id, category, status, priority, created_at
-        FROM complaints
-        WHERE student_id = ?
-        ORDER BY created_at DESC
-        LIMIT 5";
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([$user_id]);
+    $complaints = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-
-$complaints = $stmt->get_result();
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 ?>
 
 <?php include 'includes/header.php'; ?>
@@ -99,9 +99,9 @@ $complaints = $stmt->get_result();
 
         <tbody>
 
-        <?php if ($complaints->num_rows > 0): ?>
+        <?php if (!empty($complaints)): ?>
 
-            <?php while ($row = $complaints->fetch_assoc()): ?>
+            <?php foreach ($complaints as $row): ?>
 
                 <tr>
                     <td>#<?php echo $row['id']; ?></td>
@@ -131,7 +131,7 @@ $complaints = $stmt->get_result();
                     </td>
                 </tr>
 
-            <?php endwhile; ?>
+            <?php endforeach; ?>
 
         <?php else: ?>
 
