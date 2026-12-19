@@ -3,9 +3,9 @@
 
 // Include PHPMailer manually
 
-require_once __DIR__ . '/../include/PHPMailer/Exception.php';
-require_once __DIR__ . '/../include/PHPMailer/PHPMailer.php';
-require_once __DIR__ . '/../include/PHPMailer/SMTP.php';
+require_once __DIR__ . '/../include/phpmailer/Exception.php';
+require_once __DIR__ . '/../include/phpmailer/PHPMailer.php';
+require_once __DIR__ . '/../include/phpmailer/SMTP.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
