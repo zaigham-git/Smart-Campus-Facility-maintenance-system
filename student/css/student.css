@@ -170,7 +170,7 @@ button:focus-visible {
     height: 46px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: url("../../include/Smart Campus Logo.png") center / contain no-repeat;
+    background: url("../../include/logo.png") center / contain no-repeat;
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08), 0 8px 18px -6px rgba(0, 0, 0, 0.5);
 }
 
@@ -1314,4 +1314,65 @@ form label.photo-btn:hover {
     .task-card {
         padding: 18px;
     }
+}
+
+.sidebar-user-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    margin: 14px 12px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    text-decoration: none;
+    color: #ffffff;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.sidebar-user-card:hover {
+    background: rgba(255, 255, 255, 0.12);
+    transform: translateY(-1px);
+}
+
+.sidebar-user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: linear-gradient(135deg, #4F46E5, #0ea5e9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.sidebar-user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.sidebar-user-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sidebar-user-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-user-role {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 2px;
+    text-transform: capitalize;
 }
