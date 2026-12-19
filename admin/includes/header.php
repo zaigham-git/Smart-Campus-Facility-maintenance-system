@@ -2,11 +2,14 @@
 $current_page = basename($_SERVER['PHP_SELF']);
 
 // Sidebar avatar ke liye admin ki profile photo (agar lagi ho)
-$header_stmt = $conn->prepare("SELECT profile_image FROM users WHERE id = ?");
-$header_stmt->bind_param("i", $user_id);
-$header_stmt->execute();
-$header_photo = $header_stmt->get_result()->fetch_assoc()['profile_image'] ?? null;
-$header_stmt->close();
+$header_photo = null;
+try {
+    $header_stmt = $conn->prepare("SELECT profile_image FROM users WHERE id = ?");
+    $header_stmt->execute([$user_id]);
+    $header_photo = $header_stmt->fetchColumn() ?: null;
+} catch (PDOException $e) {
+    $header_photo = null;
+}
 ?>
 
 <!DOCTYPE html>
