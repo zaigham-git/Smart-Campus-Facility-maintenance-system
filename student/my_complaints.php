@@ -1,19 +1,20 @@
-
 <?php
 require_once 'includes/auth.php';
 
-$sql = "SELECT c.*, l.location_name, b.building_name
-        FROM complaints c
-        JOIN locations l ON c.location_id = l.id
-        JOIN buildings b ON l.building_id = b.id
-        WHERE c.student_id = ?
-        ORDER BY c.created_at DESC";
+try {
+    $sql = "SELECT c.*, l.location_name, b.building_name
+            FROM complaints c
+            JOIN locations l ON c.location_id = l.id
+            JOIN buildings b ON l.building_id = b.id
+            WHERE c.student_id = ?
+            ORDER BY c.created_at DESC";
 
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-
-$complaints = $stmt->get_result();
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([$user_id]);
+    $complaints = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 ?>
 
 <?php include 'includes/header.php'; ?>
@@ -52,9 +53,9 @@ $complaints = $stmt->get_result();
 
         <tbody>
 
-        <?php if ($complaints->num_rows > 0): ?>
+        <?php if (!empty($complaints)): ?>
 
-            <?php while ($row = $complaints->fetch_assoc()): ?>
+            <?php foreach ($complaints as $row): ?>
 
                 <tr>
                     <td>#<?php echo $row['id']; ?></td>
@@ -94,7 +95,7 @@ $complaints = $stmt->get_result();
                     </td>
                 </tr>
 
-            <?php endwhile; ?>
+            <?php endforeach; ?>
 
         <?php else: ?>
 

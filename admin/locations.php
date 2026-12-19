@@ -14,43 +14,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "Enter a building name.";
         } else {
 
-            // STEP 1: Check karo ke yeh building pehle se mojood to nahi
-            $check = $conn->prepare(
-                "SELECT id FROM buildings WHERE building_name = ? LIMIT 1"
-            );
-            $check->bind_param("s", $building);
-            $check->execute();
-            $check->store_result();
-            $already_exists = $check->num_rows > 0;
-            $check->close();
+            try {
+                // STEP 1: Check karo ke yeh building pehle se mojood to nahi
+                $check = $conn->prepare(
+                    "SELECT id FROM buildings WHERE building_name = ? LIMIT 1"
+                );
+                $check->execute([$building]);
+                $already_exists = (bool) $check->fetch();
 
-            if ($already_exists) {
-                $error = "Building \"$building\" already exists. Duplicate buildings are not allowed.";
-            } else {
+                if ($already_exists) {
+                    $error = "Building \"$building\" already exists. Duplicate buildings are not allowed.";
+                } else {
 
-                // STEP 2: Insert karo (database ki UNIQUE restriction bhi backup ke taur par hai)
-                try {
+                    // STEP 2: Insert karo (database ki UNIQUE restriction bhi backup ke taur par hai)
                     $stmt = $conn->prepare(
                         "INSERT INTO buildings (building_name) VALUES (?)"
                     );
-                    $stmt->bind_param("s", $building);
 
-                    if ($stmt->execute()) {
+                    if ($stmt->execute([$building])) {
                         $success = "Building added successfully.";
-                    } elseif ($stmt->errno == 1062) {
-                        $error = "Building \"$building\" already exists. Duplicate buildings are not allowed.";
                     } else {
                         $error = "Could not add building.";
                     }
-                    $stmt->close();
+                }
 
-                } catch (mysqli_sql_exception $e) {
-                    // 1062 = MySQL ka "Duplicate entry" error code
-                    if ($e->getCode() == 1062) {
-                        $error = "Building \"$building\" already exists. Duplicate buildings are not allowed.";
-                    } else {
-                        $error = "Could not add building.";
-                    }
+            } catch (PDOException $e) {
+                // '23505' = PostgreSQL ka "unique_violation" (Duplicate entry) error code
+                if ($e->getCode() == '23505') {
+                    $error = "Building \"$building\" already exists. Duplicate buildings are not allowed.";
+                } else {
+                    $error = "Could not add building.";
                 }
             }
         }
@@ -67,62 +60,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "Room number can be at most 20 characters.";
         } else {
 
-            // STEP 1: Check karo ke isi building me yeh room number pehle se to nahi
-            $check = $conn->prepare(
-                "SELECT id FROM locations
-                 WHERE building_id = ? AND room_number = ?
-                 LIMIT 1"
-            );
-            $check->bind_param("is", $building_id, $room_number);
-            $check->execute();
-            $check->store_result();
-            $already_exists = $check->num_rows > 0;
-            $check->close();
+            try {
+                // STEP 1: Check karo ke isi building me yeh room number pehle se to nahi
+                $check = $conn->prepare(
+                    "SELECT id FROM locations
+                     WHERE building_id = ? AND room_number = ?
+                     LIMIT 1"
+                );
+                $check->execute([$building_id, $room_number]);
+                $already_exists = (bool) $check->fetch();
 
-            if ($already_exists) {
-                $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
-            } else {
+                if ($already_exists) {
+                    $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
+                } else {
 
-                // STEP 2: Insert karo (database ki UNIQUE restriction bhi backup ke taur par hai)
-                try {
+                    // STEP 2: Insert karo (database ki UNIQUE restriction bhi backup ke taur par hai)
                     $stmt = $conn->prepare(
                         "INSERT INTO locations (building_id, room_number, location_name)
                          VALUES (?, ?, ?)"
                     );
-                    $stmt->bind_param("iss", $building_id, $room_number, $location);
 
-                    if ($stmt->execute()) {
+                    if ($stmt->execute([$building_id, $room_number, $location])) {
                         $success = "Room added successfully.";
-                    } elseif ($stmt->errno == 1062) {
-                        $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
                     } else {
                         $error = "Could not add room.";
                     }
-                    $stmt->close();
+                }
 
-                } catch (mysqli_sql_exception $e) {
-                    // 1062 = MySQL ka "Duplicate entry" error code
-                    if ($e->getCode() == 1062) {
-                        $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
-                    } else {
-                        $error = "Could not add room.";
-                    }
+            } catch (PDOException $e) {
+                // '23505' = PostgreSQL ka "unique_violation" (Duplicate entry) error code
+                if ($e->getCode() == '23505') {
+                    $error = "Room number \"$room_number\" is already registered in this building. Duplicate rooms are not allowed.";
+                } else {
+                    $error = "Could not add room.";
                 }
             }
         }
     }
 }
 
-$buildings = $conn->query(
-    "SELECT id, building_name FROM buildings ORDER BY building_name"
-);
+try {
+    $buildingsStmt = $conn->query(
+        "SELECT id, building_name FROM buildings ORDER BY building_name"
+    );
+    $buildings = $buildingsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-$all_locations = $conn->query(
-    "SELECT l.room_number, l.location_name, b.building_name
-     FROM locations l
-     JOIN buildings b ON l.building_id = b.id
-     ORDER BY b.building_name, l.room_number"
-);
+    $locationsStmt = $conn->query(
+        "SELECT l.room_number, l.location_name, b.building_name
+         FROM locations l
+         JOIN buildings b ON l.building_id = b.id
+         ORDER BY b.building_name, l.room_number"
+    );
+    $all_locations = $locationsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 
 require_once 'includes/header.php';
 ?>
@@ -182,11 +175,11 @@ require_once 'includes/header.php';
             <select id="building_id" name="building_id" required>
                 <option value="">Select Building</option>
 
-                <?php while ($b = $buildings->fetch_assoc()): ?>
+                <?php foreach ($buildings as $b): ?>
                     <option value="<?= $b['id'] ?>">
                         <?= htmlspecialchars($b['building_name']) ?>
                     </option>
-                <?php endwhile; ?>
+                <?php endforeach; ?>
             </select>
 
             <!-- Room Name pehle, Room Number baad me (ek hi line me) -->
@@ -219,7 +212,7 @@ require_once 'includes/header.php';
 <div class="content-card">
     <div class="card-heading">
         <h3>Existing Campus Rooms</h3>
-        <span class="count-badge"><?= $all_locations->num_rows ?> rooms</span>
+        <span class="count-badge"><?= count($all_locations) ?> rooms</span>
     </div>
 
     <div class="table-wrapper">
@@ -233,8 +226,8 @@ require_once 'includes/header.php';
             </thead>
 
             <tbody>
-                <?php if ($all_locations->num_rows > 0): ?>
-                    <?php while ($loc = $all_locations->fetch_assoc()): ?>
+                <?php if (!empty($all_locations)): ?>
+                    <?php foreach ($all_locations as $loc): ?>
                         <tr>
                             <td><?= htmlspecialchars($loc['building_name']) ?></td>
                             <td><?= htmlspecialchars($loc['location_name']) ?></td>
@@ -244,7 +237,7 @@ require_once 'includes/header.php';
                                 </span>
                             </td>
                         </tr>
-                    <?php endwhile; ?>
+                    <?php endforeach; ?>
                 <?php else: ?>
                     <tr><td colspan="3" class="empty">No rooms added yet.</td></tr>
                 <?php endif; ?>

@@ -1,23 +1,24 @@
-
 <?php
 require_once 'includes/auth.php';
 
 $complaint_id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+$complaint = null;
 
-$sql = "SELECT c.*, l.location_name, b.building_name,
-               u.name AS staff_name
-        FROM complaints c
-        JOIN locations l ON c.location_id = l.id
-        JOIN buildings b ON l.building_id = b.id
-        LEFT JOIN users u ON c.assigned_to = u.id
-        WHERE c.id = ? AND c.student_id = ?";
+try {
+    $sql = "SELECT c.*, l.location_name, b.building_name,
+                   u.name AS staff_name
+            FROM complaints c
+            JOIN locations l ON c.location_id = l.id
+            JOIN buildings b ON l.building_id = b.id
+            LEFT JOIN users u ON c.assigned_to = u.id
+            WHERE c.id = ? AND c.student_id = ?";
 
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("ii", $complaint_id, $user_id);
-$stmt->execute();
-
-$complaint = $stmt->get_result()->fetch_assoc();
-
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([$complaint_id, $user_id]);
+    $complaint = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 ?>
 
 <?php include 'includes/header.php'; ?>

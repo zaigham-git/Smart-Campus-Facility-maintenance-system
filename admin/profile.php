@@ -5,16 +5,18 @@ require_once __DIR__ . '/../include/profile_photo.php';   // photo upload helper
 $message = '';
 $message_type = 'error';   // 'success' ya 'error' (message ka rang)
 
-// ===== User ki current information =====
-$stmt = $conn->prepare("
-    SELECT name, email, profile_image, created_at
-    FROM users
-    WHERE id = ?
-");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$user = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+try {
+    // ===== User ki current information (PDO) =====
+    $stmt = $conn->prepare("
+        SELECT name, email, profile_image, created_at
+        FROM users
+        WHERE id = ?
+    ");
+    $stmt->execute([$user_id]);
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -50,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update_info') {
 
         $name = trim($_POST['name'] ?? '');
-        $email = trim($_POST['email'] ?? '');
+        $email = strtolower(trim($_POST['email'] ?? ''));
 
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
@@ -58,42 +60,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } else {
 
-            // Check: yeh email kisi aur user ki to nahi
-            $check = $conn->prepare("
-                SELECT id FROM users
-                WHERE email = ? AND id != ?
-            ");
-            $check->bind_param("si", $email, $user_id);
-            $check->execute();
-            $email_taken = $check->get_result()->num_rows > 0;
-            $check->close();
-
-            if ($email_taken) {
-
-                $message = "This email is already used by another account.";
-
-            } else {
-
-                $update = $conn->prepare("
-                    UPDATE users
-                    SET name = ?, email = ?
-                    WHERE id = ? AND role = 'admin'
+            try {
+                // Check: yeh email kisi aur user ki to nahi
+                $check = $conn->prepare("
+                    SELECT id FROM users
+                    WHERE email = ? AND id != ?
                 ");
-                $update->bind_param("ssi", $name, $email, $user_id);
+                $check->execute([$email, $user_id]);
+                $email_taken = (bool) $check->fetch();
 
-                if ($update->execute()) {
-                    $_SESSION['name'] = $name;
+                if ($email_taken) {
 
-                    $user['name'] = $name;
-                    $user['email'] = $email;
+                    $message = "This email is already used by another account.";
 
-                    $message = "Profile updated successfully!";
-                    $message_type = 'success';
                 } else {
-                    $message = "Could not update profile. Please try again.";
-                }
 
-                $update->close();
+                    $update = $conn->prepare("
+                        UPDATE users
+                        SET name = ?, email = ?
+                        WHERE id = ? AND role = 'admin'
+                    ");
+
+                    if ($update->execute([$name, $email, $user_id])) {
+                        $_SESSION['name'] = $name;
+
+                        $user['name'] = $name;
+                        $user['email'] = $email;
+
+                        $message = "Profile updated successfully!";
+                        $message_type = 'success';
+                    } else {
+                        $message = "Could not update profile. Please try again.";
+                    }
+                }
+            } catch (PDOException $e) {
+                $message = "Database error: " . $e->getMessage();
             }
         }
     }

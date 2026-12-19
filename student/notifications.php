@@ -1,35 +1,38 @@
-
 <?php
 require_once 'includes/auth.php';
 
-// Mark notification as read
+// Mark notification as read (PDO + PostgreSQL compatible)
 if (isset($_GET['read'])) {
 
     $notification_id = (int) $_GET['read'];
 
-    $stmt = $conn->prepare(
-        "UPDATE notifications
-         SET is_read = 1
-         WHERE id = ? AND user_id = ?"
-    );
-
-    $stmt->bind_param("ii", $notification_id, $user_id);
-    $stmt->execute();
+    try {
+        $stmt = $conn->prepare(
+            "UPDATE notifications
+             SET is_read = TRUE
+             WHERE id = ? AND user_id = ?"
+        );
+        $stmt->execute([$notification_id, $user_id]);
+    } catch (PDOException $e) {
+        die("Database error: " . $e->getMessage());
+    }
 
     header("Location: notifications.php");
     exit;
 }
 
 // Fetch notifications
-$sql = "SELECT * FROM notifications
-        WHERE user_id = ?
-        ORDER BY created_at DESC";
+try {
+    $sql = "SELECT * FROM notifications
+            WHERE user_id = ?
+            ORDER BY created_at DESC";
 
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-
-$notifications = $stmt->get_result();
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([$user_id]);
+    $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 ?>
 
 <?php include 'includes/header.php'; ?>
@@ -43,9 +46,9 @@ $notifications = $stmt->get_result();
 
 <div class="content-card">
 
-    <?php if ($notifications->num_rows > 0): ?>
+    <?php if (!empty($notifications)): ?>
 
-        <?php while ($row = $notifications->fetch_assoc()): ?>
+        <?php foreach ($notifications as $row): ?>
 
             <div style="padding:18px; border-bottom:1px solid #eee;
                         margin-bottom:10px;">
@@ -61,7 +64,7 @@ $notifications = $stmt->get_result();
                     ); ?>
                 </small>
 
-                <?php if ($row['is_read'] == 0): ?>
+                <?php if (!$row['is_read']): ?>
 
                     <span style="color:#089B91; margin-left:10px;">
                         New
@@ -92,7 +95,7 @@ $notifications = $stmt->get_result();
 
             </div>
 
-        <?php endwhile; ?>
+        <?php endforeach; ?>
 
     <?php else: ?>
 

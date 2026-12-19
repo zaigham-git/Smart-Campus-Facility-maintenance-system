@@ -3,29 +3,37 @@ require_once 'includes/auth.php';
 
 if (isset($_GET['download']) && $_GET['download'] === 'csv') {
 
+    if (ob_get_length()) {
+        ob_clean();
+    }
+
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename=campus_complaints_report.csv');
 
     $output = fopen('php://output', 'w');
 
     fputcsv($output, [
-        'Complaint ID', 'Student', 'Category','Description', 'Building',
+        'Complaint ID', 'Student', 'Category', 'Description', 'Building',
         'Location', 'Status', 'Priority', 'Date'
     ]);
 
-    $result = $conn->query(
-    "SELECT c.id, u.name, c.category, c.description,
-            b.building_name, l.location_name,
-            c.status, c.priority, c.created_at
-     FROM complaints c
-     JOIN users u ON c.student_id = u.id
-     JOIN locations l ON c.location_id = l.id
-     JOIN buildings b ON l.building_id = b.id
-     ORDER BY c.id ASC"
-);
+    try {
+        $stmt = $conn->query(
+            "SELECT c.id, u.name, c.category, c.description,
+                    b.building_name, l.location_name,
+                    c.status, c.priority, c.created_at
+             FROM complaints c
+             JOIN users u ON c.student_id = u.id
+             JOIN locations l ON c.location_id = l.id
+             JOIN buildings b ON l.building_id = b.id
+             ORDER BY c.id ASC"
+        );
 
-    while ($row = $result->fetch_assoc()) {
-        fputcsv($output, $row);
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            fputcsv($output, $row);
+        }
+    } catch (PDOException $e) {
+        fputcsv($output, ['Error', $e->getMessage()]);
     }
 
     fclose($output);
@@ -34,23 +42,23 @@ if (isset($_GET['download']) && $_GET['download'] === 'csv') {
 
 function reportCount($conn, $status) {
     $stmt = $conn->prepare(
-        "SELECT COUNT(*) AS total FROM complaints WHERE status = ?"
+        "SELECT COUNT(*) FROM complaints WHERE status = ?"
     );
-    $stmt->bind_param("s", $status);
-    $stmt->execute();
-    $count = $stmt->get_result()->fetch_assoc()['total'];
-    $stmt->close();
-
-    return $count;
+    $stmt->execute([$status]);
+    return (int) $stmt->fetchColumn();
 }
 
-$total = $conn->query(
-    "SELECT COUNT(*) AS total FROM complaints"
-)->fetch_assoc()['total'];
+try {
+    $total = (int) $conn->query(
+        "SELECT COUNT(*) FROM complaints"
+    )->fetchColumn();
 
-$pending = reportCount($conn, 'Pending');
-$progress = reportCount($conn, 'In Progress');
-$resolved = reportCount($conn, 'Resolved');
+    $pending = reportCount($conn, 'Pending');
+    $progress = reportCount($conn, 'In Progress');
+    $resolved = reportCount($conn, 'Resolved');
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 
 require_once 'includes/header.php';
 ?>

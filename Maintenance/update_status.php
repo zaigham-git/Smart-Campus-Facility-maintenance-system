@@ -1,4 +1,3 @@
-
 <?php
 require_once 'includes/auth.php';
 
@@ -20,26 +19,27 @@ if (
     exit();
 }
 
-// Update only complaints assigned to this staff member
-$stmt = $conn->prepare("
-    UPDATE complaints
-    SET status = ?, resolution_remarks = ?
-    WHERE id = ? AND assigned_to = ?
-");
+try {
+    // Update only complaints assigned to this staff member (PDO)
+    $stmt = $conn->prepare("
+        UPDATE complaints
+        SET status = ?, resolution_remarks = ?
+        WHERE id = ? AND assigned_to = ?
+    ");
 
-$stmt->bind_param(
-    "ssii",
-    $status,
-    $remarks,
-    $complaint_id,
-    $user_id
-);
+    $stmt->execute([
+        $status,
+        $remarks,
+        $complaint_id,
+        $user_id
+    ]);
 
-$stmt->execute();
-
-if ($stmt->affected_rows > 0) {
-    header("Location: assigned_tasks.php?success=1");
-} else {
+    if ($stmt->rowCount() > 0) {
+        header("Location: assigned_tasks.php?success=1");
+    } else {
+        header("Location: assigned_tasks.php?error=1");
+    }
+} catch (PDOException $e) {
     header("Location: assigned_tasks.php?error=1");
 }
 

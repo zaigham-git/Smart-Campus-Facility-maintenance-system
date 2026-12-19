@@ -1,4 +1,3 @@
-
 <?php
 require_once 'includes/auth.php';
 
@@ -10,69 +9,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $complaint_id = (int)($_POST['complaint_id'] ?? 0);
     $staff_id = (int)($_POST['staff_id'] ?? 0);
 
-    $check = $conn->prepare(
-        "SELECT id FROM users WHERE id = ? AND role = 'maintenance'"
-    );
-    $check->bind_param("i", $staff_id);
-    $check->execute();
-    $valid_staff = $check->get_result()->num_rows > 0;
-    $check->close();
-
-    if ($complaint_id <= 0 || !$valid_staff) {
-        $error = "Please select a valid complaint and maintenance staff.";
-    } else {
-
-        $stmt = $conn->prepare(
-            "SELECT id FROM complaints WHERE id = ?"
+    try {
+        $check = $conn->prepare(
+            "SELECT id FROM users WHERE id = ? AND role = 'maintenance'"
         );
-        $stmt->bind_param("i", $complaint_id);
-        $stmt->execute();
-        $exists = $stmt->get_result()->num_rows > 0;
-        $stmt->close();
+        $check->execute([$staff_id]);
+        $valid_staff = (bool) $check->fetch();
 
-        if (!$exists) {
-            $error = "Complaint not found.";
+        if ($complaint_id <= 0 || !$valid_staff) {
+            $error = "Please select a valid complaint and maintenance staff.";
         } else {
 
-            $update = $conn->prepare(
-                "UPDATE complaints SET assigned_to = ? WHERE id = ?"
+            $stmt = $conn->prepare(
+                "SELECT id FROM complaints WHERE id = ?"
             );
-            $update->bind_param("ii", $staff_id, $complaint_id);
+            $stmt->execute([$complaint_id]);
+            $exists = (bool) $stmt->fetch();
 
-            if ($update->execute()) {
-
-                $message = "Complaint #$complaint_id has been assigned to you.";
-
-                $notify = $conn->prepare(
-                    "INSERT INTO notifications (user_id, complaint_id, message)
-                     VALUES (?, ?, ?)"
-                );
-                $notify->bind_param("iis", $staff_id, $complaint_id, $message);
-                $notify->execute();
-                $notify->close();
-
-                $success = "Complaint assigned successfully.";
+            if (!$exists) {
+                $error = "Complaint not found.";
             } else {
-                $error = "Could not assign complaint.";
-            }
 
-            $update->close();
+                $update = $conn->prepare(
+                    "UPDATE complaints SET assigned_to = ? WHERE id = ?"
+                );
+
+                if ($update->execute([$staff_id, $complaint_id])) {
+
+                    $message = "Complaint #$complaint_id has been assigned to you.";
+
+                    $notify = $conn->prepare(
+                        "INSERT INTO notifications (user_id, complaint_id, message)
+                         VALUES (?, ?, ?)"
+                    );
+                    $notify->execute([$staff_id, $complaint_id, $message]);
+
+                    $success = "Complaint assigned successfully.";
+                } else {
+                    $error = "Could not assign complaint.";
+                }
+            }
         }
+    } catch (PDOException $e) {
+        $error = "Database error: " . $e->getMessage();
     }
 }
 
-$staff = $conn->query(
-    "SELECT id, name FROM users WHERE role = 'maintenance' ORDER BY name"
-);
+try {
+    $staffStmt = $conn->query(
+        "SELECT id, name FROM users WHERE role = 'maintenance' ORDER BY name"
+    );
+    $staffList = $staffStmt->fetchAll(PDO::FETCH_ASSOC);
 
-$complaints = $conn->query(
-    "SELECT c.id, c.category, c.status, u.name AS student_name,
-            staff.name AS staff_name
-     FROM complaints c
-     JOIN users u ON c.student_id = u.id
-     LEFT JOIN users staff ON c.assigned_to = staff.id
-     ORDER BY c.created_at DESC"
-);
+    $complaintsStmt = $conn->query(
+        "SELECT c.id, c.category, c.status, u.name AS student_name,
+                staff.name AS staff_name
+         FROM complaints c
+         JOIN users u ON c.student_id = u.id
+         LEFT JOIN users staff ON c.assigned_to = staff.id
+         ORDER BY c.created_at DESC"
+    );
+    $complaints = $complaintsStmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 
 require_once 'includes/header.php';
 ?>
@@ -107,42 +107,45 @@ require_once 'includes/header.php';
             </thead>
 
             <tbody>
-            <?php while ($row = $complaints->fetch_assoc()): ?>
+            <?php if (!empty($complaints)): ?>
+                <?php foreach ($complaints as $row): ?>
+                    <tr>
+                        <td>
+                            #<?= $row['id'] ?> -
+                            <?= htmlspecialchars($row['category']) ?>
+                        </td>
+
+                        <td><?= htmlspecialchars($row['student_name']) ?></td>
+                        <td><?= htmlspecialchars($row['status']) ?></td>
+                        <td><?= htmlspecialchars($row['staff_name'] ?? 'Not assigned') ?></td>
+
+                        <td>
+                            <form method="POST" class="role-form">
+                                <input type="hidden" name="complaint_id"
+                                       value="<?= $row['id'] ?>">
+
+                                <select name="staff_id" required>
+                                    <option value="">Select Staff</option>
+
+                                    <?php foreach ($staffList as $person): ?>
+                                        <option value="<?= $person['id'] ?>">
+                                            <?= htmlspecialchars($person['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+
+                                <button class="small-btn" type="submit">
+                                    Assign
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php else: ?>
                 <tr>
-                    <td>
-                        #<?= $row['id'] ?> -
-                        <?= htmlspecialchars($row['category']) ?>
-                    </td>
-
-                    <td><?= htmlspecialchars($row['student_name']) ?></td>
-                    <td><?= htmlspecialchars($row['status']) ?></td>
-                    <td><?= htmlspecialchars($row['staff_name'] ?? 'Not assigned') ?></td>
-
-                    <td>
-                        <form method="POST" class="role-form">
-                            <input type="hidden" name="complaint_id"
-                                   value="<?= $row['id'] ?>">
-
-                            <select name="staff_id" required>
-                                <option value="">Select Staff</option>
-
-                                <?php
-                                $staff->data_seek(0);
-                                while ($person = $staff->fetch_assoc()):
-                                ?>
-                                    <option value="<?= $person['id'] ?>">
-                                        <?= htmlspecialchars($person['name']) ?>
-                                    </option>
-                                <?php endwhile; ?>
-                            </select>
-
-                            <button class="small-btn" type="submit">
-                                Assign
-                            </button>
-                        </form>
-                    </td>
+                    <td colspan="5" class="empty">No complaints found.</td>
                 </tr>
-            <?php endwhile; ?>
+            <?php endif; ?>
             </tbody>
         </table>
     </div>

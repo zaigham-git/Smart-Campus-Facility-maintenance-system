@@ -1,21 +1,22 @@
-
 <?php
 require_once 'includes/auth.php';
 
-$query = $conn->prepare("
-    SELECT c.*, u.name AS student_name,
-           b.building_name, l.location_name
-    FROM complaints c
-    JOIN users u ON c.student_id = u.id
-    JOIN locations l ON c.location_id = l.id
-    JOIN buildings b ON l.building_id = b.id
-    WHERE c.assigned_to = ?
-    ORDER BY c.id ASC
-");
-
-$query->bind_param("i", $user_id);
-$query->execute();
-$result = $query->get_result();
+try {
+    $query = $conn->prepare("
+        SELECT c.*, u.name AS student_name,
+               b.building_name, l.location_name
+        FROM complaints c
+        JOIN users u ON c.student_id = u.id
+        JOIN locations l ON c.location_id = l.id
+        JOIN buildings b ON l.building_id = b.id
+        WHERE c.assigned_to = ?
+        ORDER BY c.id ASC
+    ");
+    $query->execute([$user_id]);
+    $complaints = $query->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 ?>
 
 <!DOCTYPE html>
@@ -41,9 +42,9 @@ $result = $query->get_result();
             </div>
         </div>
 
-        <?php if ($result->num_rows > 0): ?>
+        <?php if (!empty($complaints)): ?>
 
-            <?php while ($row = $result->fetch_assoc()): ?>
+            <?php foreach ($complaints as $row): ?>
 
                 <div class="task-card">
 
@@ -149,7 +150,7 @@ $result = $query->get_result();
 
                 </div>
 
-            <?php endwhile; ?>
+            <?php endforeach; ?>
 
         <?php else: ?>
 

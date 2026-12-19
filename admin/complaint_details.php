@@ -6,24 +6,26 @@ $complaint_id = (int)($_GET['id'] ?? 0);
 $complaint = null;
 
 if ($complaint_id > 0) {
-    $stmt = $conn->prepare(
-        "SELECT c.*,
-                u.name  AS student_name,
-                u.email AS student_email,
-                l.room_number, l.location_name,
-                b.building_name,
-                staff.name AS staff_name
-         FROM complaints c
-         JOIN users u ON c.student_id = u.id
-         JOIN locations l ON c.location_id = l.id
-         JOIN buildings b ON l.building_id = b.id
-         LEFT JOIN users staff ON c.assigned_to = staff.id
-         WHERE c.id = ?"
-    );
-    $stmt->bind_param("i", $complaint_id);
-    $stmt->execute();
-    $complaint = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
+    try {
+        $stmt = $conn->prepare(
+            "SELECT c.*,
+                    u.name  AS student_name,
+                    u.email AS student_email,
+                    l.room_number, l.location_name,
+                    b.building_name,
+                    staff.name AS staff_name
+             FROM complaints c
+             JOIN users u ON c.student_id = u.id
+             JOIN locations l ON c.location_id = l.id
+             JOIN buildings b ON l.building_id = b.id
+             LEFT JOIN users staff ON c.assigned_to = staff.id
+             WHERE c.id = ?"
+        );
+        $stmt->execute([$complaint_id]);
+        $complaint = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (PDOException $e) {
+        die("Database error: " . $e->getMessage());
+    }
 }
 
 require_once 'includes/header.php';
@@ -108,7 +110,7 @@ require_once 'includes/header.php';
                     <span>Room</span>
                     <strong>
                         <?= htmlspecialchars($complaint['room_number'] ?? '-') ?>
-                        - <?= htmlspecialchars($complaint['location_name']) ?>
+- <?= htmlspecialchars($complaint['location_name']) ?>
                     </strong>
                 </div>
 

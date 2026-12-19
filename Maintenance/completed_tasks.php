@@ -1,22 +1,23 @@
-
 <?php
 require_once 'includes/auth.php';
 
-$stmt = $conn->prepare("
-    SELECT c.id, c.category, c.description,
-           c.resolution_remarks, c.created_at,
-           b.building_name, l.location_name
-    FROM complaints c
-    JOIN locations l ON c.location_id = l.id
-    JOIN buildings b ON l.building_id = b.id
-    WHERE c.assigned_to = ?
-    AND c.status = 'Resolved'
-    ORDER BY c.id ASC
-");
-
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$result = $stmt->get_result();
+try {
+    $stmt = $conn->prepare("
+        SELECT c.id, c.category, c.description,
+               c.resolution_remarks, c.created_at,
+               b.building_name, l.location_name
+        FROM complaints c
+        JOIN locations l ON c.location_id = l.id
+        JOIN buildings b ON l.building_id = b.id
+        WHERE c.assigned_to = ?
+        AND c.status = 'Resolved'
+        ORDER BY c.id ASC
+    ");
+    $stmt->execute([$user_id]);
+    $completedTasks = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 ?>
 
 <!DOCTYPE html>
@@ -42,9 +43,9 @@ $result = $stmt->get_result();
             </div>
         </div>
 
-        <?php if ($result->num_rows > 0): ?>
+        <?php if (!empty($completedTasks)): ?>
 
-            <?php while ($row = $result->fetch_assoc()): ?>
+            <?php foreach ($completedTasks as $row): ?>
 
                 <div class="task-card">
 
@@ -82,7 +83,7 @@ $result = $stmt->get_result();
 
                 </div>
 
-            <?php endwhile; ?>
+            <?php endforeach; ?>
 
         <?php else: ?>
 

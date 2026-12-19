@@ -21,49 +21,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Invalid complaint details.";
     } else {
 
-        $stmt = $conn->prepare(
-            "SELECT student_id, status FROM complaints WHERE id = ?"
-        );
-        $stmt->bind_param("i", $complaint_id);
-        $stmt->execute();
-        $complaint = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-
-        if (!$complaint) {
-            $error = "Complaint not found.";
-        } else {
-            $old_status = $complaint['status'];
-
-            $update = $conn->prepare(
-                "UPDATE complaints SET status = ?, priority = ? WHERE id = ?"
+        try {
+            $stmt = $conn->prepare(
+                "SELECT student_id, status FROM complaints WHERE id = ?"
             );
-            $update->bind_param("ssi", $status, $priority, $complaint_id);
+            $stmt->execute([$complaint_id]);
+            $complaint = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            if ($update->execute()) {
-
-                if ($old_status !== $status) {
-                    $message = "Your complaint #$complaint_id status changed to $status.";
-
-                    $notify = $conn->prepare(
-                        "INSERT INTO notifications (user_id, complaint_id, message)
-                         VALUES (?, ?, ?)"
-                    );
-                    $notify->bind_param(
-                        "iis",
-                        $complaint['student_id'],
-                        $complaint_id,
-                        $message
-                    );
-                    $notify->execute();
-                    $notify->close();
-                }
-
-                $success = "Complaint updated successfully.";
+            if (!$complaint) {
+                $error = "Complaint not found.";
             } else {
-                $error = "Could not update complaint.";
-            }
+                $old_status = $complaint['status'];
 
-            $update->close();
+                $update = $conn->prepare(
+                    "UPDATE complaints SET status = ?, priority = ? WHERE id = ?"
+                );
+
+                if ($update->execute([$status, $priority, $complaint_id])) {
+
+                    if ($old_status !== $status) {
+                        $message = "Your complaint #$complaint_id status changed to $status.";
+
+                        $notify = $conn->prepare(
+                            "INSERT INTO notifications (user_id, complaint_id, message)
+                             VALUES (?, ?, ?)"
+                        );
+                        $notify->execute([
+                            $complaint['student_id'],
+                            $complaint_id,
+                            $message
+                        ]);
+                    }
+
+                    $success = "Complaint updated successfully.";
+                } else {
+                    $error = "Could not update complaint.";
+                }
+            }
+        } catch (PDOException $e) {
+            $error = "Database error: " . $e->getMessage();
         }
     }
 }
@@ -76,30 +72,31 @@ if (!in_array($filter, $filter_options, true)) {
     $filter = '';   // ghalat ya khali value = saari complaints
 }
 
-$sql = "SELECT c.*, u.name AS student_name,
-               l.room_number, l.location_name, b.building_name,
-               staff.name AS staff_name
-        FROM complaints c
-        JOIN users u ON c.student_id = u.id
-        JOIN locations l ON c.location_id = l.id
-        JOIN buildings b ON l.building_id = b.id
-        LEFT JOIN users staff ON c.assigned_to = staff.id";
+try {
+    $sql = "SELECT c.*, u.name AS student_name,
+                   l.room_number, l.location_name, b.building_name,
+                   staff.name AS staff_name
+            FROM complaints c
+            JOIN users u ON c.student_id = u.id
+            JOIN locations l ON c.location_id = l.id
+            JOIN buildings b ON l.building_id = b.id
+            LEFT JOIN users staff ON c.assigned_to = staff.id";
 
-if ($filter !== '') {
-    $sql .= " WHERE c.status = ?";
+    $params = [];
+    if ($filter !== '') {
+        $sql .= " WHERE c.status = ?";
+        $params[] = $filter;
+    }
+
+    $sql .= " ORDER BY c.created_at DESC";
+
+    $list = $conn->prepare($sql);
+    $list->execute($params);
+    $complaints = $list->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
 }
-
-$sql .= " ORDER BY c.created_at DESC";
-
-$list = $conn->prepare($sql);
-
-if ($filter !== '') {
-    $list->bind_param("s", $filter);
-}
-
-$list->execute();
-$complaints = $list->get_result();
-$list->close();
 
 require_once 'includes/header.php';
 ?>
@@ -146,73 +143,72 @@ require_once 'includes/header.php';
             </thead>
 
             <tbody>
-            <?php if ($complaints->num_rows === 0): ?>
+            <?php if (empty($complaints)): ?>
                 <tr><td colspan="5" class="empty">No complaints found.</td></tr>
+            <?php else: ?>
+                <?php foreach ($complaints as $row): ?>
+                    <!-- Row par click = complaint details (form wale hisse par click se nahi) -->
+                    <tr id="complaint-<?= $row['id'] ?>" class="clickable-row"
+                        data-href="complaint_details.php?id=<?= $row['id'] ?>">
+                        <td>
+                            <a href="complaint_details.php?id=<?= $row['id'] ?>">#<?= $row['id'] ?></a><br>
+                            <?= htmlspecialchars($row['student_name']) ?><br>
+                            <span class="status <?= strtolower(str_replace(' ', '-', $row['status'])) ?>">
+                                <?= htmlspecialchars($row['status']) ?>
+                            </span>
+                        </td>
+
+                        <td>
+                            <strong><?= htmlspecialchars($row['category']) ?></strong><br>
+                            <small><?= htmlspecialchars($row['priority']) ?> priority</small><br>
+                            <a href="complaint_details.php?id=<?= $row['id'] ?>" class="row-link">
+                                View Details &rarr;
+                            </a>
+                        </td>
+
+                        <td>
+                            <?= htmlspecialchars($row['building_name']) ?><br>
+                            <small>
+                                Room <?= htmlspecialchars($row['room_number'] ?? '-') ?>
+- <?= htmlspecialchars($row['location_name']) ?>
+                            </small>
+                        </td>
+
+                        <td>
+                            <?= htmlspecialchars($row['staff_name'] ?? 'Not assigned') ?>
+                        </td>
+
+                        <td>
+                            <form method="POST" class="manage-form">
+                                <input type="hidden" name="complaint_id"
+                                       value="<?= $row['id'] ?>">
+
+                                <select name="status">
+                                    <?php foreach (['Pending', 'In Progress', 'Resolved'] as $s): ?>
+                                        <option value="<?= $s ?>"
+                                            <?= $row['status'] == $s ? 'selected' : '' ?>>
+                                            <?= $s ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+
+                                <select name="priority">
+                                    <?php foreach (['Low', 'Medium', 'High'] as $p): ?>
+                                        <option value="<?= $p ?>"
+                                            <?= $row['priority'] == $p ? 'selected' : '' ?>>
+                                            <?= $p ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+
+                                <button type="submit" class="small-btn">
+                                    Save
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
             <?php endif; ?>
-
-            <?php while ($row = $complaints->fetch_assoc()): ?>
-                <!-- Row par click = complaint details (form wale hisse par click se nahi) -->
-                <tr id="complaint-<?= $row['id'] ?>" class="clickable-row"
-                    data-href="complaint_details.php?id=<?= $row['id'] ?>">
-                    <td>
-                        <a href="complaint_details.php?id=<?= $row['id'] ?>">#<?= $row['id'] ?></a><br>
-                        <?= htmlspecialchars($row['student_name']) ?><br>
-                        <span class="status <?= strtolower(str_replace(' ', '-', $row['status'])) ?>">
-                            <?= htmlspecialchars($row['status']) ?>
-                        </span>
-                    </td>
-
-                    <td>
-                        <strong><?= htmlspecialchars($row['category']) ?></strong><br>
-                        <small><?= htmlspecialchars($row['priority']) ?> priority</small><br>
-                        <a href="complaint_details.php?id=<?= $row['id'] ?>" class="row-link">
-                            View Details &rarr;
-                        </a>
-                    </td>
-
-
-                    <td>
-                        <?= htmlspecialchars($row['building_name']) ?><br>
-                        <small>
-                            Room <?= htmlspecialchars($row['room_number'] ?? '-') ?>
-                            - <?= htmlspecialchars($row['location_name']) ?>
-                        </small>
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($row['staff_name'] ?? 'Not assigned') ?>
-                    </td>
-
-                    <td>
-                        <form method="POST" class="manage-form">
-                            <input type="hidden" name="complaint_id"
-                                   value="<?= $row['id'] ?>">
-
-                            <select name="status">
-                                <?php foreach (['Pending', 'In Progress', 'Resolved'] as $s): ?>
-                                    <option value="<?= $s ?>"
-                                        <?= $row['status'] == $s ? 'selected' : '' ?>>
-                                        <?= $s ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-
-                            <select name="priority">
-                                <?php foreach (['Low', 'Medium', 'High'] as $p): ?>
-                                    <option value="<?= $p ?>"
-                                        <?= $row['priority'] == $p ? 'selected' : '' ?>>
-                                        <?= $p ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-
-                            <button type="submit" class="small-btn">
-                                Save
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-            <?php endwhile; ?>
             </tbody>
         </table>
     </div>
