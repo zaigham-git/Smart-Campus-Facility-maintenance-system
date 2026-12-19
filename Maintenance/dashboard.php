@@ -1,69 +1,77 @@
-
 <?php
-session_start();
+ob_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'maintenance') {
     header("Location: ../login.php");
     exit();
 }
 
-include '../config/db.php';
+require_once '../config/db.php';
 
 $user_id = (int) $_SESSION['user_id'];
 $staff_name = $_SESSION['name'];
 
-// Total Assigned Tasks
-$totalQuery = $conn->query("
-    SELECT COUNT(*) AS total
-    FROM complaints
-    WHERE assigned_to = $user_id
-");
+try {
+    // Total Assigned Tasks
+    $totalStmt = $conn->prepare("
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE assigned_to = ?
+    ");
+    $totalStmt->execute([$user_id]);
+    $totalTasks = (int) $totalStmt->fetchColumn();
 
-$totalTasks = $totalQuery->fetch_assoc()['total'];
+    // Pending Tasks
+    $pendingStmt = $conn->prepare("
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE assigned_to = ?
+        AND status = 'Pending'
+    ");
+    $pendingStmt->execute([$user_id]);
+    $pendingTasks = (int) $pendingStmt->fetchColumn();
 
-// Pending Tasks
-$pendingQuery = $conn->query("
-    SELECT COUNT(*) AS total
-    FROM complaints
-    WHERE assigned_to = $user_id
-    AND status = 'Pending'
-");
+    // In Progress Tasks
+    $progressStmt = $conn->prepare("
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE assigned_to = ?
+        AND status = 'In Progress'
+    ");
+    $progressStmt->execute([$user_id]);
+    $progressTasks = (int) $progressStmt->fetchColumn();
 
-$pendingTasks = $pendingQuery->fetch_assoc()['total'];
+    // Resolved Tasks
+    $resolvedStmt = $conn->prepare("
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE assigned_to = ?
+        AND status = 'Resolved'
+    ");
+    $resolvedStmt->execute([$user_id]);
+    $resolvedTasks = (int) $resolvedStmt->fetchColumn();
 
-// In Progress Tasks
-$progressQuery = $conn->query("
-    SELECT COUNT(*) AS total
-    FROM complaints
-    WHERE assigned_to = $user_id
-    AND status = 'In Progress'
-");
+    // Recent Assigned Complaints
+    $recentStmt = $conn->prepare("
+        SELECT c.id, c.category, c.description,
+               c.status, c.priority, c.created_at,
+               b.building_name, l.location_name
+        FROM complaints c
+        JOIN locations l ON c.location_id = l.id
+        JOIN buildings b ON l.building_id = b.id
+        WHERE c.assigned_to = ?
+        ORDER BY c.id DESC
+        LIMIT 5
+    ");
+    $recentStmt->execute([$user_id]);
+    $recentComplaints = $recentStmt->fetchAll(PDO::FETCH_ASSOC);
 
-$progressTasks = $progressQuery->fetch_assoc()['total'];
-
-// Resolved Tasks
-$resolvedQuery = $conn->query("
-    SELECT COUNT(*) AS total
-    FROM complaints
-    WHERE assigned_to = $user_id
-    AND status = 'Resolved'
-");
-
-$resolvedTasks = $resolvedQuery->fetch_assoc()['total'];
-
-// Recent Assigned Complaints
-$recentQuery = $conn->query("
-    SELECT c.id, c.category, c.description,
-           c.status, c.priority, c.created_at,
-           b.building_name, l.location_name
-    FROM complaints c
-    JOIN locations l ON c.location_id = l.id
-    JOIN buildings b ON l.building_id = b.id
-    WHERE c.assigned_to = $user_id
-    ORDER BY c.id DESC
-    LIMIT 5
-");
-
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 ?>
 
 <!DOCTYPE html>
@@ -191,9 +199,9 @@ $recentQuery = $conn->query("
 
                     <tbody>
 
-                    <?php if ($recentQuery && $recentQuery->num_rows > 0): ?>
+                    <?php if (!empty($recentComplaints)): ?>
 
-                        <?php while ($row = $recentQuery->fetch_assoc()): ?>
+                        <?php foreach ($recentComplaints as $row): ?>
 
                             <tr>
                                 <td>#<?php echo $row['id']; ?></td>
@@ -222,7 +230,7 @@ $recentQuery = $conn->query("
                                 </td>
                             </tr>
 
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
 
                     <?php else: ?>
 
