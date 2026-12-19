@@ -90,7 +90,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <div class="brand-header">
             <div class="brand-logo">
-                <img src="include/Smart Campus logo.png" height="100px" alt="Smart Campus Logo">
+                <img src="include/logo.png" height="100px" alt="Smart Campus Logo">
             </div>
             <h1>Smart Campus</h1>
             <p>Facility & Maintenance Management Portal</p>
