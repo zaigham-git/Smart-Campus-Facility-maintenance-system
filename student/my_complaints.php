@@ -1,16 +1,33 @@
 <?php
 require_once 'includes/auth.php';
 
-try {
-    $sql = "SELECT c.*, l.location_name, b.building_name
-            FROM complaints c
-            JOIN locations l ON c.location_id = l.id
-            JOIN buildings b ON l.building_id = b.id
-            WHERE c.student_id = ?
-            ORDER BY c.created_at DESC";
+$statusFilter = $_GET['status'] ?? '';
+$allowedStatuses = ['Pending', 'In Progress', 'Resolved'];
 
-    $stmt = $conn->prepare($sql);
-    $stmt->execute([$user_id]);
+try {
+    if (in_array($statusFilter, $allowedStatuses, true)) {
+        $sql = "SELECT c.*, l.location_name, b.building_name
+                FROM complaints c
+                JOIN locations l ON c.location_id = l.id
+                JOIN buildings b ON l.building_id = b.id
+                WHERE c.student_id = ? AND c.status = ?
+                ORDER BY c.created_at DESC";
+
+        $stmt = $conn->prepare($sql);
+        $stmt->execute([$user_id, $statusFilter]);
+    } else {
+        $statusFilter = '';
+        $sql = "SELECT c.*, l.location_name, b.building_name
+                FROM complaints c
+                JOIN locations l ON c.location_id = l.id
+                JOIN buildings b ON l.building_id = b.id
+                WHERE c.student_id = ?
+                ORDER BY c.created_at DESC";
+
+        $stmt = $conn->prepare($sql);
+        $stmt->execute([$user_id]);
+    }
+
     $complaints = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     die("Database error: " . $e->getMessage());
@@ -22,7 +39,9 @@ try {
 <div class="topbar">
     <div>
         <h2>My Complaints</h2>
-        <p>Track all your submitted complaints.</p>
+        <p>
+            <?php echo $statusFilter ? 'Showing ' . htmlspecialchars($statusFilter) . ' complaints.' : 'Track all your submitted complaints.'; ?>
+        </p>
     </div>
 
     <a href="report_issue.php" class="primary-btn">
@@ -31,6 +50,25 @@ try {
 </div>
 
 <div class="content-card">
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+        <a href="my_complaints.php"
+           style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === '' ? 'background:#4F46E5; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+            All
+        </a>
+        <a href="my_complaints.php?status=Pending"
+           style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === 'Pending' ? 'background:#f59e0b; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+            Pending
+        </a>
+        <a href="my_complaints.php?status=In%20Progress"
+           style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === 'In Progress' ? 'background:#0ea5e9; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+            In Progress
+        </a>
+        <a href="my_complaints.php?status=Resolved"
+           style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === 'Resolved' ? 'background:#10b981; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+            Resolved
+        </a>
+    </div>
 
     <?php if (isset($_GET['success'])): ?>
         <p style="color:green; margin-bottom:15px;">
@@ -101,7 +139,7 @@ try {
 
             <tr>
                 <td colspan="7">
-                    You have not submitted any complaints yet.
+                    <?php echo $statusFilter ? 'No ' . htmlspecialchars($statusFilter) . ' complaints found.' : 'You have not submitted any complaints yet.'; ?>
                 </td>
             </tr>
 

@@ -56,25 +56,25 @@ try {
 
 <div class="stats-container">
 
-    <div class="stat-card">
+    <a href="my_complaints.php" class="stat-card" style="text-decoration: none; color: inherit;">
         <h3>Total Complaints</h3>
         <h1><?php echo $stats['total'] ?? 0; ?></h1>
-    </div>
+    </a>
 
-    <div class="stat-card pending">
+    <a href="my_complaints.php?status=Pending" class="stat-card pending" style="text-decoration: none; color: inherit;">
         <h3>Pending</h3>
         <h1><?php echo $stats['pending'] ?? 0; ?></h1>
-    </div>
+    </a>
 
-    <div class="stat-card progress">
+    <a href="my_complaints.php?status=In%20Progress" class="stat-card progress" style="text-decoration: none; color: inherit;">
         <h3>In Progress</h3>
         <h1><?php echo $stats['in_progress'] ?? 0; ?></h1>
-    </div>
+    </a>
 
-    <div class="stat-card resolved">
+    <a href="my_complaints.php?status=Resolved" class="stat-card resolved" style="text-decoration: none; color: inherit;">
         <h3>Resolved</h3>
         <h1><?php echo $stats['resolved'] ?? 0; ?></h1>
-    </div>
+    </a>
 
 </div>
 
