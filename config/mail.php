@@ -37,7 +37,8 @@ function sendOTPEmail($recipientEmail, $otp)
             'yourgmail@gmail.com',
             'Smart Campus'
         );
-
+catch{error_log("Mail Error: " . $mail->ErrorInfo);
+echo "Mail Error: " . $mail->ErrorInfo; // sirf testing ke liye }
         // Receiver Email
         $mail->addAddress($recipientEmail);
 
