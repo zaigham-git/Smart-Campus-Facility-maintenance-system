@@ -2,35 +2,41 @@
 require_once 'includes/auth.php';
 
 function getCount($conn, $sql) {
-    $result = $conn->query($sql);
-    return (int) $result->fetch_assoc()['total'];
+    $stmt = $conn->query($sql);
+    return (int) $stmt->fetchColumn();
 }
 
-$total = getCount($conn, "SELECT COUNT(*) AS total FROM complaints");
+try {
+    $total = getCount($conn, "SELECT COUNT(*) FROM complaints");
 
-$pending = getCount($conn,
-    "SELECT COUNT(*) AS total FROM complaints WHERE status='Pending'");
+    $pending = getCount($conn,
+        "SELECT COUNT(*) FROM complaints WHERE status = 'Pending'");
 
-$progress = getCount($conn,
-    "SELECT COUNT(*) AS total FROM complaints WHERE status='In Progress'");
+    $progress = getCount($conn,
+        "SELECT COUNT(*) FROM complaints WHERE status = 'In Progress'");
 
-$resolved = getCount($conn,
-    "SELECT COUNT(*) AS total FROM complaints WHERE status='Resolved'");
+    $resolved = getCount($conn,
+        "SELECT COUNT(*) FROM complaints WHERE status = 'Resolved'");
 
-$students = getCount($conn,
-    "SELECT COUNT(*) AS total FROM users WHERE role='student'");
+    $students = getCount($conn,
+        "SELECT COUNT(*) FROM users WHERE role = 'student'");
 
-$staff = getCount($conn,
-    "SELECT COUNT(*) AS total FROM users WHERE role='maintenance'");
+    $staff = getCount($conn,
+        "SELECT COUNT(*) FROM users WHERE role = 'maintenance'");
 
-$recent = $conn->query(
-    "SELECT c.id, c.category, c.status, c.priority, c.created_at,
-            u.name AS student_name
-     FROM complaints c
-     JOIN users u ON c.student_id = u.id
-     ORDER BY c.created_at DESC
-     LIMIT 6"
-);
+    $recentStmt = $conn->query(
+        "SELECT c.id, c.category, c.status, c.priority, c.created_at,
+                u.name AS student_name
+         FROM complaints c
+         JOIN users u ON c.student_id = u.id
+         ORDER BY c.created_at DESC
+         LIMIT 6"
+    );
+    $recentComplaints = $recentStmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 
 require_once 'includes/header.php';
 ?>
@@ -103,8 +109,8 @@ require_once 'includes/header.php';
             </thead>
 
             <tbody>
-            <?php if ($recent->num_rows > 0): ?>
-                <?php while ($row = $recent->fetch_assoc()): ?>
+            <?php if (!empty($recentComplaints)): ?>
+                <?php foreach ($recentComplaints as $row): ?>
                     <!-- Poori row par click karne se complaint ki details khulti hain -->
                     <tr class="clickable-row"
                         onclick="window.location.href='complaint_details.php?id=<?= $row['id'] ?>'">
@@ -122,7 +128,7 @@ require_once 'includes/header.php';
                             <a href="complaint_details.php?id=<?= $row['id'] ?>">View</a>
                         </td>
                     </tr>
-                <?php endwhile; ?>
+                <?php endforeach; ?>
             <?php else: ?>
                 <tr><td colspan="7" class="empty">No complaints submitted yet.</td></tr>
             <?php endif; ?>
