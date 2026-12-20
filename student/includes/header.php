@@ -4,7 +4,7 @@ $current_page = basename($_SERVER['PHP_SELF']);
 // Sidebar user card data
 $sidebar_name = $_SESSION['name'] ?? 'User';
 $sidebar_role = ucfirst($_SESSION['role'] ?? 'Student');
-$sidebar_photo = $_SESSION['profile_photo'] ?? '';
+$sidebar_photo = $_SESSION['profile_image'] ?? '';
 $sidebar_initial = strtoupper(substr(trim($sidebar_name), 0, 1));
 ?>
 <!DOCTYPE html>
@@ -29,7 +29,7 @@ $sidebar_initial = strtoupper(substr(trim($sidebar_name), 0, 1));
         <a href="profile.php" class="sidebar-user-card">
             <div class="sidebar-user-avatar">
                 <?php if (!empty($sidebar_photo)): ?>
-                    <img src="<?= htmlspecialchars($sidebar_photo) ?>" alt="Profile">
+                    <img src="<?= htmlspecialchars(strpos($sidebar_photo, 'data:image/') === 0 ? $sidebar_photo : '../' . $sidebar_photo) ?>" alt="Profile">
                 <?php else: ?>
                     <span><?= $sidebar_initial ?></span>
                 <?php endif; ?>
