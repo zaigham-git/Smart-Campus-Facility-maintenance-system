@@ -1,6 +1,9 @@
 <?php
 $currentPage = basename($_SERVER['PHP_SELF']);
 $staff_name = $_SESSION['name'] ?? 'Maintenance Staff';
+$sidebar_role = ucfirst($_SESSION['role'] ?? 'Maintenance');
+$sidebar_photo = $_SESSION['profile_photo'] ?? '';
+$sidebar_initial = strtoupper(substr(trim($staff_name), 0, 1));
 ?>
 
 <aside class="sidebar">
@@ -9,6 +12,20 @@ $staff_name = $_SESSION['name'] ?? 'Maintenance Staff';
         <h2>Smart Campus</h2>
         <p>Maintenance Panel</p>
     </div>
+
+    <a href="profile.php" class="sidebar-user-card">
+        <div class="sidebar-user-avatar">
+            <?php if (!empty($sidebar_photo)): ?>
+                <img src="<?php echo htmlspecialchars($sidebar_photo); ?>" alt="Profile">
+            <?php else: ?>
+                <span><?php echo $sidebar_initial; ?></span>
+            <?php endif; ?>
+        </div>
+        <div class="sidebar-user-info">
+            <div class="sidebar-user-name"><?php echo htmlspecialchars($staff_name); ?></div>
+            <div class="sidebar-user-role"><?php echo htmlspecialchars($sidebar_role); ?></div>
+        </div>
+    </a>
 
     <nav>
         <a href="dashboard.php"

@@ -1,18 +1,37 @@
 <?php
-require_once 'includes/auth.php';
+require_once __DIR__ . '/includes/auth.php';
+
+$statusFilter = $_GET['status'] ?? '';
+$allowedStatuses = ['Pending', 'In Progress', 'Resolved'];
 
 try {
-    $query = $conn->prepare("
-        SELECT c.*, u.name AS student_name,
-               b.building_name, l.location_name
-        FROM complaints c
-        JOIN users u ON c.student_id = u.id
-        JOIN locations l ON c.location_id = l.id
-        JOIN buildings b ON l.building_id = b.id
-        WHERE c.assigned_to = ?
-        ORDER BY c.id ASC
-    ");
-    $query->execute([$user_id]);
+    if (in_array($statusFilter, $allowedStatuses, true)) {
+        $query = $conn->prepare("
+            SELECT c.*, u.name AS student_name,
+                   b.building_name, l.location_name
+            FROM complaints c
+            JOIN users u ON c.student_id = u.id
+            JOIN locations l ON c.location_id = l.id
+            JOIN buildings b ON l.building_id = b.id
+            WHERE c.assigned_to = ? AND c.status = ?
+            ORDER BY c.id ASC
+        ");
+        $query->execute([$user_id, $statusFilter]);
+    } else {
+        $statusFilter = '';
+        $query = $conn->prepare("
+            SELECT c.*, u.name AS student_name,
+                   b.building_name, l.location_name
+            FROM complaints c
+            JOIN users u ON c.student_id = u.id
+            JOIN locations l ON c.location_id = l.id
+            JOIN buildings b ON l.building_id = b.id
+            WHERE c.assigned_to = ?
+            ORDER BY c.id ASC
+        ");
+        $query->execute([$user_id]);
+    }
+
     $complaints = $query->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     die("Database error: " . $e->getMessage());
@@ -25,21 +44,42 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Assigned Complaints</title>
-    <link rel="stylesheet" href="css/maintenance.css">
+    <link rel="stylesheet" href="css/maintenance.css?v=5">
 </head>
 <body>
 
 <div class="dashboard-container">
 
-    <?php include 'includes/header.php'; ?>
+    <?php include __DIR__ . '/includes/header.php'; ?>
 
     <main class="main-content">
 
         <div class="topbar">
             <div>
                 <h2>Assigned Complaints</h2>
-                <p>View and manage your assigned campus complaints.</p>
+                <p>
+                    <?php echo $statusFilter ? 'Showing ' . htmlspecialchars($statusFilter) . ' tasks.' : 'View and manage your assigned campus complaints.'; ?>
+                </p>
             </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+            <a href="assigned_tasks.php"
+               style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === '' ? 'background:#4F46E5; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+                All
+            </a>
+            <a href="assigned_tasks.php?status=Pending"
+               style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === 'Pending' ? 'background:#f59e0b; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+                Pending
+            </a>
+            <a href="assigned_tasks.php?status=In%20Progress"
+               style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === 'In Progress' ? 'background:#0ea5e9; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+                In Progress
+            </a>
+            <a href="assigned_tasks.php?status=Resolved"
+               style="padding:7px 14px; border-radius:6px; text-decoration:none; font-size:14px; <?php echo $statusFilter === 'Resolved' ? 'background:#10b981; color:#fff;' : 'background:#f1f5f9; color:#334155;'; ?>">
+                Resolved
+            </a>
         </div>
 
         <?php if (!empty($complaints)): ?>
@@ -155,7 +195,9 @@ try {
         <?php else: ?>
 
             <div class="task-card">
-                <p>No complaints have been assigned to you yet.</p>
+                <p>
+                    <?php echo $statusFilter ? 'No ' . htmlspecialchars($statusFilter) . ' tasks found.' : 'No complaints have been assigned to you yet.'; ?>
+                </p>
             </div>
 
         <?php endif; ?>

@@ -82,7 +82,7 @@ try {
 
     <title>Maintenance Dashboard | Smart Campus</title>
 
-    <link rel="stylesheet" href="css/maintenance.css?v=4">
+    <link rel="stylesheet" href="css/maintenance.css?v=5">
 </head>
 
 <body>
@@ -90,26 +90,7 @@ try {
 <div class="dashboard-container">
 
     <!-- Sidebar -->
-    <aside class="sidebar">
-
-        <div class="logo">
-            <h2>Smart Campus</h2>
-            <p>Maintenance Panel</p>
-        </div>
-
-        <nav>
-            <a href="dashboard.php" class="active">Dashboard</a>
-
-            <a href="assigned_tasks.php">Assigned Complaints</a>
-
-            <a href="completed_tasks.php">Completed Tasks</a>
-
-            <a href="profile.php">My Profile</a>
-        </nav>
-
-        <a href="logout.php" class="logout">Logout</a>
-
-    </aside>
+    <?php include __DIR__ . '/includes/header.php'; ?>
 
 
     <!-- Main Content -->
@@ -140,32 +121,32 @@ try {
         </section>
 
 
-        <!-- Statistics Cards -->
+        <!-- Statistics Cards (Clickable) -->
         <section class="stats-grid">
 
-            <div class="stat-card purple">
+            <a href="assigned_tasks.php" class="stat-card purple" style="text-decoration: none; color: inherit;">
                 <h3>Assigned Tasks</h3>
                 <h1><?php echo $totalTasks; ?></h1>
                 <p>Total complaints assigned to you</p>
-            </div>
+            </a>
 
-            <div class="stat-card orange">
+            <a href="assigned_tasks.php?status=Pending" class="stat-card orange" style="text-decoration: none; color: inherit;">
                 <h3>Pending Tasks</h3>
                 <h1><?php echo $pendingTasks; ?></h1>
                 <p>Tasks waiting for action</p>
-            </div>
+            </a>
 
-            <div class="stat-card teal">
+            <a href="assigned_tasks.php?status=In%20Progress" class="stat-card teal" style="text-decoration: none; color: inherit;">
                 <h3>In Progress</h3>
                 <h1><?php echo $progressTasks; ?></h1>
                 <p>Tasks currently being handled</p>
-            </div>
+            </a>
 
-            <div class="stat-card green">
+            <a href="completed_tasks.php" class="stat-card green" style="text-decoration: none; color: inherit;">
                 <h3>Resolved Tasks</h3>
                 <h1><?php echo $resolvedTasks; ?></h1>
                 <p>Successfully completed tasks</p>
-            </div>
+            </a>
 
         </section>
 
