@@ -5,6 +5,22 @@ $current_page = basename($_SERVER['PHP_SELF']);
 $sidebar_name = $_SESSION['name'] ?? 'User';
 $sidebar_role = ucfirst($_SESSION['role'] ?? 'Student');
 $sidebar_photo = $_SESSION['profile_image'] ?? '';
+
+// Agar session mein photo empty ho lekin DB mein mojood ho, to DB se fetch karo
+if (empty($sidebar_photo) && isset($conn, $_SESSION['user_id'])) {
+    try {
+        $imgStmt = $conn->prepare("SELECT profile_image FROM users WHERE id = ?");
+        $imgStmt->execute([$_SESSION['user_id']]);
+        $dbImg = $imgStmt->fetchColumn();
+        if (!empty($dbImg)) {
+            $sidebar_photo = $dbImg;
+            $_SESSION['profile_image'] = $dbImg;
+        }
+    } catch (PDOException $e) {
+        // ignore
+    }
+}
+
 $sidebar_initial = strtoupper(substr(trim($sidebar_name), 0, 1));
 ?>
 <!DOCTYPE html>
