@@ -4,6 +4,19 @@ require_once __DIR__ . '/../include/notify.php';
 $message = "";
 $error = "";
 
+// Fixed Room Types (Exact match with Admin panel options)
+$roomTypes = [
+    'Class',
+    'Lab',
+    'Seminar Hall',
+    'Auditorium',
+    'Office',
+    'Musical Room',
+    'Studio',
+    'Wahroom',
+    'Kitchen'
+];
+
 // Fetch buildings and locations (PDO)
 try {
     $sql = "SELECT l.id, l.building_id, l.room_number, l.location_name,
@@ -208,6 +221,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <script>
 const locations = <?php echo json_encode($locations); ?>;
+const roomTypes = <?php echo json_encode($roomTypes); ?>;
+
 const buildingSel = document.getElementById('buildingSelect');
 const typeSel = document.getElementById('typeSelect');
 const locSel = document.getElementById('locationSelect');
@@ -225,13 +240,8 @@ buildingSel.addEventListener('change', function () {
         return;
     }
 
-    const types = [...new Set(
-        locations
-            .filter(l => String(l.building_id) === String(bId))
-            .map(l => l.location_name || 'General')
-    )];
-
-    types.forEach(t => {
+    // Hamesha exact Admin wali 9 Room Types show hongi
+    roomTypes.forEach(t => {
         const opt = document.createElement('option');
         opt.value = t;
         opt.textContent = t;
@@ -243,7 +253,7 @@ buildingSel.addEventListener('change', function () {
 
 typeSel.addEventListener('change', function () {
     const bId = buildingSel.value;
-    const type = this.value;
+    const type = this.value.trim().toLowerCase();
     locSel.innerHTML = '<option value="">-- Select Room --</option>';
     roomHidden.value = '';
 
@@ -252,15 +262,24 @@ typeSel.addEventListener('change', function () {
         return;
     }
 
-    locations
-        .filter(l => String(l.building_id) === String(bId) && (l.location_name || 'General') === type)
-        .forEach(l => {
-            const opt = document.createElement('option');
-            opt.value = l.id;
-            opt.textContent = 'Room ' + l.room_number;
-            opt.dataset.room = l.room_number;
-            locSel.appendChild(opt);
-        });
+    const filtered = locations.filter(l => {
+        const locType = (l.location_name || '').trim().toLowerCase();
+        return String(l.building_id) === String(bId) && locType === type;
+    });
+
+    if (filtered.length === 0) {
+        locSel.innerHTML = '<option value="">No rooms available for this type</option>';
+        locSel.disabled = true;
+        return;
+    }
+
+    filtered.forEach(l => {
+        const opt = document.createElement('option');
+        opt.value = l.id;
+        opt.textContent = 'Room ' + l.room_number;
+        opt.dataset.room = l.room_number;
+        locSel.appendChild(opt);
+    });
 
     locSel.disabled = false;
 });
