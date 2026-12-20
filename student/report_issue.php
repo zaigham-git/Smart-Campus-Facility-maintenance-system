@@ -1,19 +1,28 @@
 <?php
-require_once 'includes/auth.php';
+require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../include/notify.php';
 $message = "";
 $error = "";
 
 // Fetch buildings and locations (PDO)
 try {
-    $sql = "SELECT locations.id, locations.room_number, locations.location_name,
-                   buildings.building_name
-            FROM locations
-            JOIN buildings ON locations.building_id = buildings.id
-            ORDER BY buildings.building_name, locations.room_number";
+    $sql = "SELECT l.id, l.building_id, l.room_number, l.location_name,
+                   b.building_name
+            FROM locations l
+            JOIN buildings b ON l.building_id = b.id
+            ORDER BY b.building_name, l.location_name, l.room_number";
 
     $locationsStmt = $conn->query($sql);
     $locations = $locationsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Unique buildings for the first dropdown
+    $buildings = [];
+    foreach ($locations as $loc) {
+        $bId = $loc['building_id'];
+        if (!isset($buildings[$bId])) {
+            $buildings[$bId] = $loc['building_name'];
+        }
+    }
 } catch (PDOException $e) {
     die("Database error: " . $e->getMessage());
 }
@@ -39,19 +48,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         try {
-            // Check selected location exists
+            // Check selected location exists and auto-fetch room_number
             $check = $conn->prepare(
-                "SELECT id FROM locations WHERE id = ?"
+                "SELECT id, room_number FROM locations WHERE id = ?"
             );
             $check->execute([$location_id]);
+            $selectedLoc = $check->fetch(PDO::FETCH_ASSOC);
 
-            if (!$check->fetch()) {
+            if (!$selectedLoc) {
                 $error = "Invalid location selected.";
             } else {
+                if ($room === '') {
+                    $room = (string) ($selectedLoc['room_number'] ?? '');
+                }
 
                 $image_path = null;
 
-                // Image upload
+                // Image upload (Vercel compatible - Base64 DB storage)
                 if (
                     isset($_FILES['issue_image']) &&
                     $_FILES['issue_image']['error'] !== UPLOAD_ERR_NO_FILE
@@ -67,9 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $imageInfo = @getimagesize($tmp);
 
                         $allowed_types = [
-                            'image/jpeg' => 'jpg',
-                            'image/png' => 'png',
-                            'image/webp' => 'webp'
+                            'image/jpeg' => 'image/jpeg',
+                            'image/png'  => 'image/png',
+                            'image/webp' => 'image/webp'
                         ];
 
                         $mime = $imageInfo['mime'] ?? '';
@@ -77,23 +90,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if (!isset($allowed_types[$mime])) {
                             $error = "Only JPG, PNG and WEBP images are allowed.";
                         } else {
-
-                            $uploadDir = __DIR__ . '/uploads/';
-
-                            if (!is_dir($uploadDir)) {
-                                @mkdir($uploadDir, 0755, true);
-                            }
-
-                            $fileName = bin2hex(random_bytes(16))
-                                      . '.' . $allowed_types[$mime];
-
-                            if (@move_uploaded_file(
-                                $tmp,
-                                $uploadDir . $fileName
-                            )) {
-                                $image_path = 'uploads/' . $fileName;
+                            $imageData = @file_get_contents($tmp);
+                            if ($imageData !== false) {
+                                $image_path = 'data:' . $allowed_types[$mime] . ';base64,' . base64_encode($imageData);
                             } else {
-                                $error = "Unable to save image.";
+                                $error = "Unable to read image.";
                             }
                         }
                     }
@@ -117,11 +118,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $room
                     ])) {
                         $new_complaint_id = $conn->lastInsertId();
-notifyAllAdmins(
-    $conn,
-    $new_complaint_id,
-    "New $category complaint (#$new_complaint_id) submitted by " . ($_SESSION['name'] ?? 'a student') . "."
-);
+                        notifyAllAdmins(
+                            $conn,
+                            $new_complaint_id,
+                            "New $category complaint (#$new_complaint_id) submitted by " . ($_SESSION['name'] ?? 'a student') . "."
+                        );
                         header("Location: my_complaints.php?success=1");
                         exit;
                     } else {
@@ -136,7 +137,7 @@ notifyAllAdmins(
 }
 ?>
 
-<?php include 'includes/header.php'; ?>
+<?php include __DIR__ . '/includes/header.php'; ?>
 
 <div class="topbar">
     <div>
@@ -170,25 +171,28 @@ notifyAllAdmins(
                   placeholder="Describe your issue..."
                   required></textarea>
 
-        <label>Building / Location *</label>
-        <select name="location_id" required>
-            <option value="">Select Location</option>
-
-            <?php foreach ($locations as $loc): ?>
-                <option value="<?php echo $loc['id']; ?>">
-                    <?php echo htmlspecialchars(
-                        $loc['building_name'] . ' - Room ' .
-                        $loc['room_number'] . ' (' .
-                        $loc['location_name'] . ')'
-                    ); ?>
+        <label>Building *</label>
+        <select id="buildingSelect" required>
+            <option value="">-- Select Building --</option>
+            <?php foreach ($buildings as $bId => $bName): ?>
+                <option value="<?php echo $bId; ?>">
+                    <?php echo htmlspecialchars($bName); ?>
                 </option>
             <?php endforeach; ?>
-
         </select>
 
-        <label>Room Number</label>
-        <input type="text" name="room"
-               placeholder="Enter room number">
+        <label>Room Type / Category *</label>
+        <select id="typeSelect" required disabled>
+            <option value="">-- Select Building First --</option>
+        </select>
+
+        <label>Room Number *</label>
+        <select id="locationSelect" name="location_id" required disabled>
+            <option value="">-- Select Room Type First --</option>
+        </select>
+
+        <!-- Hidden field auto-filled with selected room number -->
+        <input type="hidden" name="room" id="roomHidden" value="">
 
         <label>Upload Issue Image</label>
         <input type="file" name="issue_image"
@@ -202,4 +206,69 @@ notifyAllAdmins(
 
 </div>
 
-<?php include 'includes/footer.php'; ?>
+<script>
+const locations = <?php echo json_encode($locations); ?>;
+const buildingSel = document.getElementById('buildingSelect');
+const typeSel = document.getElementById('typeSelect');
+const locSel = document.getElementById('locationSelect');
+const roomHidden = document.getElementById('roomHidden');
+
+buildingSel.addEventListener('change', function () {
+    const bId = this.value;
+    typeSel.innerHTML = '<option value="">-- Select Room Type --</option>';
+    locSel.innerHTML = '<option value="">-- Select Room Type First --</option>';
+    locSel.disabled = true;
+    roomHidden.value = '';
+
+    if (!bId) {
+        typeSel.disabled = true;
+        return;
+    }
+
+    const types = [...new Set(
+        locations
+            .filter(l => String(l.building_id) === String(bId))
+            .map(l => l.location_name || 'General')
+    )];
+
+    types.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        typeSel.appendChild(opt);
+    });
+
+    typeSel.disabled = false;
+});
+
+typeSel.addEventListener('change', function () {
+    const bId = buildingSel.value;
+    const type = this.value;
+    locSel.innerHTML = '<option value="">-- Select Room --</option>';
+    roomHidden.value = '';
+
+    if (!type) {
+        locSel.disabled = true;
+        return;
+    }
+
+    locations
+        .filter(l => String(l.building_id) === String(bId) && (l.location_name || 'General') === type)
+        .forEach(l => {
+            const opt = document.createElement('option');
+            opt.value = l.id;
+            opt.textContent = 'Room ' + l.room_number;
+            opt.dataset.room = l.room_number;
+            locSel.appendChild(opt);
+        });
+
+    locSel.disabled = false;
+});
+
+locSel.addEventListener('change', function () {
+    const selectedOpt = this.options[this.selectedIndex];
+    roomHidden.value = selectedOpt && selectedOpt.dataset.room ? selectedOpt.dataset.room : '';
+});
+</script>
+
+<?php include __DIR__ . '/includes/footer.php'; ?>
