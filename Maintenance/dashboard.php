@@ -9,7 +9,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'maintenance') {
     exit();
 }
 
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/db.php';
 
 $user_id = (int) $_SESSION['user_id'];
 $staff_name = $_SESSION['name'];

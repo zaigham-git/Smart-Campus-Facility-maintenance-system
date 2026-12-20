@@ -170,7 +170,7 @@ button:focus-visible {
     height: 50px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: url("../../include/Smart Campus Logo.png") center / contain no-repeat;
+    background: url("../../include/logo.png") center / contain no-repeat;
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08), 0 8px 18px -6px rgba(0, 0, 0, 0.5);
 }
 
