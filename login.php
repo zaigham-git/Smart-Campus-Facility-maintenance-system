@@ -1,9 +1,6 @@
 <?php
 ob_start();
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-require_once('config/db.php');
+require_once __DIR__ . '/config/session.php';
 
 $error = "";
 

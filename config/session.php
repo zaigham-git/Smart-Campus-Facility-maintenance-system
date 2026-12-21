@@ -23,7 +23,8 @@ class DbSessionHandler implements SessionHandlerInterface {
         $stmt = $this->conn->prepare("
             INSERT INTO user_sessions (id, data, last_access)
             VALUES (?, ?, ?)
-            ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, last_access = EXCLUDED.last_access
+            ON CONFLICT (id) DO UPDATE
+            SET data = EXCLUDED.data, last_access = EXCLUDED.last_access
         ");
         return $stmt->execute([$id, $data, $time]);
     }
@@ -44,14 +45,14 @@ class DbSessionHandler implements SessionHandlerInterface {
 if (session_status() === PHP_SESSION_NONE) {
     $handler = new DbSessionHandler($conn);
     session_set_save_handler($handler, true);
-    
-    // Session cookie ko 7 din ke liye valid rakhein
+
+    // 30 din tak logged in rahega
     session_set_cookie_params([
-        'lifetime' => 604800,
+        'lifetime' => 60 * 60 * 24 * 30,
         'path' => '/',
         'httponly' => true,
         'samesite' => 'Lax'
     ]);
-    
+
     session_start();
 }
