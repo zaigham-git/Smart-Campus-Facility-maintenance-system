@@ -46,12 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $description = trim($_POST['description'] ?? '');
     $building_id = (int) ($_POST['building_id'] ?? 0);
     $room_type = trim($_POST['room_type'] ?? '');
-    $location_val = $_POST['location_id'] ?? '';
-    $custom_room = trim($_POST['custom_room'] ?? '');
+    $location_id = (int) ($_POST['location_id'] ?? 0);
     $room = trim($_POST['room'] ?? '');
-
-    $is_custom = ($location_val === 'other');
-    $location_id = $is_custom ? 0 : (int) $location_val;
 
     $allowed_categories = [
         'Electrical', 'Plumbing', 'Furniture',
@@ -61,8 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (
         !in_array($category, $allowed_categories, true) ||
         empty($description) ||
-        (!$is_custom && $location_id <= 0) ||
-        ($is_custom && ($building_id <= 0 || $custom_room === ''))
+        $building_id <= 0 ||
+        $room === ''
     ) {
         $error = "Please fill all required fields correctly.";
     } else {
@@ -70,8 +66,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $selectedLoc = null;
 
-            if ($is_custom) {
-                // Custom room likha gaya hai — usi building ki koi valid location_id use karein
+            // Agar user ne exact suggestion click ki thi ya match ho raha hai
+            if ($location_id > 0) {
+                $check = $conn->prepare("SELECT id, room_number FROM locations WHERE id = ?");
+                $check->execute([$location_id]);
+                $selectedLoc = $check->fetch(PDO::FETCH_ASSOC);
+            }
+
+            // Agar manually type kiya hai to building + room_number match karne ki koshish karein
+            if (!$selectedLoc) {
+                $cleanRoom = preg_replace('/^room\s+/i', '', $room);
+                $matchStmt = $conn->prepare(
+                    "SELECT id, room_number FROM locations
+                     WHERE building_id = ? AND LOWER(TRIM(room_number)) = LOWER(TRIM(?))
+                     LIMIT 1"
+                );
+                $matchStmt->execute([$building_id, $cleanRoom]);
+                $selectedLoc = $matchStmt->fetch(PDO::FETCH_ASSOC);
+            }
+
+            // Agar phir bhi naya room hai to usi building ki valid location_id use karein
+            if (!$selectedLoc) {
                 $fallback = $conn->prepare(
                     "SELECT id FROM locations WHERE building_id = ? ORDER BY id ASC LIMIT 1"
                 );
@@ -82,25 +97,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = "Selected building has no locations configured yet.";
                 } else {
                     $location_id = (int) $selectedLoc['id'];
-                    $room = $room_type !== ''
-                        ? $custom_room . " ($room_type)"
-                        : $custom_room;
-                }
-            } else {
-                // Check selected location exists and auto-fetch room_number
-                $check = $conn->prepare(
-                    "SELECT id, room_number FROM locations WHERE id = ?"
-                );
-                $check->execute([$location_id]);
-                $selectedLoc = $check->fetch(PDO::FETCH_ASSOC);
-
-                if (!$selectedLoc) {
-                    $error = "Invalid location selected.";
-                } else {
-                    if ($room === '') {
-                        $room = (string) ($selectedLoc['room_number'] ?? '');
+                    if ($room_type !== '' && stripos($room, "($room_type)") === false) {
+                        $room = $room . " ($room_type)";
                     }
                 }
+            } else {
+                $location_id = (int) $selectedLoc['id'];
             }
 
             if (empty($error)) {
@@ -181,6 +183,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <?php include __DIR__ . '/includes/header.php'; ?>
 
+<style>
+.room-combobox {
+    position: relative;
+    width: 100%;
+}
+.room-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 1000;
+    display: none;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+.room-suggestion-item {
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #1e293b;
+    border-bottom: 1px solid #f1f5f9;
+}
+.room-suggestion-item:last-child {
+    border-bottom: none;
+}
+.room-suggestion-item:hover {
+    background: #f1f5f9;
+    color: #4f46e5;
+}
+.room-suggestion-empty {
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #64748b;
+    font-style: italic;
+}
+</style>
+
 <div class="topbar">
     <div>
         <h2>Report New Issue</h2>
@@ -229,19 +273,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </select>
 
         <label>Room Number *</label>
-        <select id="locationSelect" name="location_id" required disabled>
-            <option value="">-- Select Room Type First --</option>
-        </select>
-
-        <!-- Custom room number input (shown when "Other" is selected) -->
-        <div id="customRoomWrap" style="display:none; margin-top:10px;">
-            <label for="customRoomInput">Enter Room Number Manually *</label>
-            <input type="text" id="customRoomInput" name="custom_room"
-                   placeholder="e.g. 204, Ground Floor Lab, Corridor...">
+        <div class="room-combobox">
+            <input type="text"
+                   id="roomInput"
+                   name="room"
+                   placeholder="-- Select Room Type First --"
+                   autocomplete="off"
+                   required
+                   disabled>
+            <input type="hidden" id="locationIdHidden" name="location_id" value="0">
+            <div id="roomSuggestions" class="room-suggestions"></div>
         </div>
-
-        <!-- Hidden field auto-filled with selected room number -->
-        <input type="hidden" name="room" id="roomHidden" value="">
 
         <label>Upload Issue Image</label>
         <input type="file" name="issue_image"
@@ -261,26 +303,56 @@ const roomTypes = <?php echo json_encode($roomTypes); ?>;
 
 const buildingSel = document.getElementById('buildingSelect');
 const typeSel = document.getElementById('typeSelect');
-const locSel = document.getElementById('locationSelect');
-const roomHidden = document.getElementById('roomHidden');
-const customRoomWrap = document.getElementById('customRoomWrap');
-const customRoomInput = document.getElementById('customRoomInput');
+const roomInput = document.getElementById('roomInput');
+const locIdHidden = document.getElementById('locationIdHidden');
+const suggestionsBox = document.getElementById('roomSuggestions');
 
-function toggleCustomRoom(show) {
-    customRoomWrap.style.display = show ? 'block' : 'none';
-    customRoomInput.required = show;
-    if (!show) {
-        customRoomInput.value = '';
+let currentFilteredRooms = [];
+
+function renderSuggestions(query) {
+    suggestionsBox.innerHTML = '';
+    const q = (query || '').trim().toLowerCase();
+
+    const matches = currentFilteredRooms.filter(l => {
+        const label = ('room ' + l.room_number).toLowerCase();
+        const num = String(l.room_number).toLowerCase();
+        return q === '' || num.includes(q) || label.includes(q);
+    });
+
+    if (matches.length === 0) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'room-suggestion-empty';
+        emptyDiv.textContent = q
+            ? 'No matching room — your typed value "' + query.trim() + '" will be used.'
+            : 'No rooms listed yet — type room number manually.';
+        suggestionsBox.appendChild(emptyDiv);
+    } else {
+        matches.forEach(l => {
+            const item = document.createElement('div');
+            item.className = 'room-suggestion-item';
+            item.textContent = 'Room ' + l.room_number;
+            item.addEventListener('mousedown', function (e) {
+                e.preventDefault();
+                roomInput.value = l.room_number;
+                locIdHidden.value = l.id;
+                suggestionsBox.style.display = 'none';
+            });
+            suggestionsBox.appendChild(item);
+        });
     }
+
+    suggestionsBox.style.display = 'block';
 }
 
 buildingSel.addEventListener('change', function () {
     const bId = this.value;
     typeSel.innerHTML = '<option value="">-- Select Room Type --</option>';
-    locSel.innerHTML = '<option value="">-- Select Room Type First --</option>';
-    locSel.disabled = true;
-    roomHidden.value = '';
-    toggleCustomRoom(false);
+    roomInput.value = '';
+    roomInput.disabled = true;
+    roomInput.placeholder = '-- Select Room Type First --';
+    locIdHidden.value = '0';
+    suggestionsBox.style.display = 'none';
+    currentFilteredRooms = [];
 
     if (!bId) {
         typeSel.disabled = true;
@@ -300,53 +372,43 @@ buildingSel.addEventListener('change', function () {
 typeSel.addEventListener('change', function () {
     const bId = buildingSel.value;
     const type = this.value.trim().toLowerCase();
-    locSel.innerHTML = '<option value="">-- Select Room --</option>';
-    roomHidden.value = '';
-    toggleCustomRoom(false);
+    roomInput.value = '';
+    locIdHidden.value = '0';
+    suggestionsBox.style.display = 'none';
 
     if (!type) {
-        locSel.disabled = true;
+        roomInput.disabled = true;
+        roomInput.placeholder = '-- Select Room Type First --';
+        currentFilteredRooms = [];
         return;
     }
 
-    const filtered = locations.filter(l => {
+    currentFilteredRooms = locations.filter(l => {
         const locType = (l.location_name || '').trim().toLowerCase();
         return String(l.building_id) === String(bId) && locType === type;
     });
 
-    filtered.forEach(l => {
-        const opt = document.createElement('option');
-        opt.value = l.id;
-        opt.textContent = 'Room ' + l.room_number;
-        opt.dataset.room = l.room_number;
-        locSel.appendChild(opt);
-    });
+    roomInput.disabled = false;
+    roomInput.placeholder = currentFilteredRooms.length > 0
+        ? 'Type or choose room number...'
+        : 'Type room number manually...';
+});
 
-    // Hamesha manually likhne ka option add karo
-    const otherOpt = document.createElement('option');
-    otherOpt.value = 'other';
-    otherOpt.textContent = 'Other (Type Room Number Manually)';
-    locSel.appendChild(otherOpt);
-
-    locSel.disabled = false;
-
-    // Agar us type ka koi room mojood na ho to seedha manual input khol do
-    if (filtered.length === 0) {
-        locSel.value = 'other';
-        toggleCustomRoom(true);
+roomInput.addEventListener('focus', function () {
+    if (!this.disabled) {
+        renderSuggestions(this.value);
     }
 });
 
-locSel.addEventListener('change', function () {
-    if (this.value === 'other') {
-        roomHidden.value = '';
-        toggleCustomRoom(true);
-        customRoomInput.focus();
-    } else {
-        toggleCustomRoom(false);
-        const selectedOpt = this.options[this.selectedIndex];
-        roomHidden.value = selectedOpt && selectedOpt.dataset.room ? selectedOpt.dataset.room : '';
-    }
+roomInput.addEventListener('input', function () {
+    locIdHidden.value = '0';
+    renderSuggestions(this.value);
+});
+
+roomInput.addEventListener('blur', function () {
+    setTimeout(() => {
+        suggestionsBox.style.display = 'none';
+    }, 150);
 });
 </script>
 
