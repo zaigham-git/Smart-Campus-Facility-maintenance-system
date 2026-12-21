@@ -44,8 +44,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $category = trim($_POST['category'] ?? '');
     $description = trim($_POST['description'] ?? '');
-    $location_id = (int) ($_POST['location_id'] ?? 0);
+    $building_id = (int) ($_POST['building_id'] ?? 0);
+    $room_type = trim($_POST['room_type'] ?? '');
+    $location_val = $_POST['location_id'] ?? '';
+    $custom_room = trim($_POST['custom_room'] ?? '');
     $room = trim($_POST['room'] ?? '');
+
+    $is_custom = ($location_val === 'other');
+    $location_id = $is_custom ? 0 : (int) $location_val;
 
     $allowed_categories = [
         'Electrical', 'Plumbing', 'Furniture',
@@ -55,26 +61,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (
         !in_array($category, $allowed_categories, true) ||
         empty($description) ||
-        $location_id <= 0
+        (!$is_custom && $location_id <= 0) ||
+        ($is_custom && ($building_id <= 0 || $custom_room === ''))
     ) {
         $error = "Please fill all required fields correctly.";
     } else {
 
         try {
-            // Check selected location exists and auto-fetch room_number
-            $check = $conn->prepare(
-                "SELECT id, room_number FROM locations WHERE id = ?"
-            );
-            $check->execute([$location_id]);
-            $selectedLoc = $check->fetch(PDO::FETCH_ASSOC);
+            $selectedLoc = null;
 
-            if (!$selectedLoc) {
-                $error = "Invalid location selected.";
-            } else {
-                if ($room === '') {
-                    $room = (string) ($selectedLoc['room_number'] ?? '');
+            if ($is_custom) {
+                // Custom room likha gaya hai — usi building ki koi valid location_id use karein
+                $fallback = $conn->prepare(
+                    "SELECT id FROM locations WHERE building_id = ? ORDER BY id ASC LIMIT 1"
+                );
+                $fallback->execute([$building_id]);
+                $selectedLoc = $fallback->fetch(PDO::FETCH_ASSOC);
+
+                if (!$selectedLoc) {
+                    $error = "Selected building has no locations configured yet.";
+                } else {
+                    $location_id = (int) $selectedLoc['id'];
+                    $room = $room_type !== ''
+                        ? $custom_room . " ($room_type)"
+                        : $custom_room;
                 }
+            } else {
+                // Check selected location exists and auto-fetch room_number
+                $check = $conn->prepare(
+                    "SELECT id, room_number FROM locations WHERE id = ?"
+                );
+                $check->execute([$location_id]);
+                $selectedLoc = $check->fetch(PDO::FETCH_ASSOC);
 
+                if (!$selectedLoc) {
+                    $error = "Invalid location selected.";
+                } else {
+                    if ($room === '') {
+                        $room = (string) ($selectedLoc['room_number'] ?? '');
+                    }
+                }
+            }
+
+            if (empty($error)) {
                 $image_path = null;
 
                 // Image upload (Vercel compatible - Base64 DB storage)
@@ -185,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                   required></textarea>
 
         <label>Building *</label>
-        <select id="buildingSelect" required>
+        <select id="buildingSelect" name="building_id" required>
             <option value="">-- Select Building --</option>
             <?php foreach ($buildings as $bId => $bName): ?>
                 <option value="<?php echo $bId; ?>">
@@ -195,7 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </select>
 
         <label>Room Type / Category *</label>
-        <select id="typeSelect" required disabled>
+        <select id="typeSelect" name="room_type" required disabled>
             <option value="">-- Select Building First --</option>
         </select>
 
@@ -203,6 +232,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <select id="locationSelect" name="location_id" required disabled>
             <option value="">-- Select Room Type First --</option>
         </select>
+
+        <!-- Custom room number input (shown when "Other" is selected) -->
+        <div id="customRoomWrap" style="display:none; margin-top:10px;">
+            <label for="customRoomInput">Enter Room Number Manually *</label>
+            <input type="text" id="customRoomInput" name="custom_room"
+                   placeholder="e.g. 204, Ground Floor Lab, Corridor...">
+        </div>
 
         <!-- Hidden field auto-filled with selected room number -->
         <input type="hidden" name="room" id="roomHidden" value="">
@@ -227,6 +263,16 @@ const buildingSel = document.getElementById('buildingSelect');
 const typeSel = document.getElementById('typeSelect');
 const locSel = document.getElementById('locationSelect');
 const roomHidden = document.getElementById('roomHidden');
+const customRoomWrap = document.getElementById('customRoomWrap');
+const customRoomInput = document.getElementById('customRoomInput');
+
+function toggleCustomRoom(show) {
+    customRoomWrap.style.display = show ? 'block' : 'none';
+    customRoomInput.required = show;
+    if (!show) {
+        customRoomInput.value = '';
+    }
+}
 
 buildingSel.addEventListener('change', function () {
     const bId = this.value;
@@ -234,13 +280,13 @@ buildingSel.addEventListener('change', function () {
     locSel.innerHTML = '<option value="">-- Select Room Type First --</option>';
     locSel.disabled = true;
     roomHidden.value = '';
+    toggleCustomRoom(false);
 
     if (!bId) {
         typeSel.disabled = true;
         return;
     }
 
-    // Hamesha exact Admin wali 9 Room Types show hongi
     roomTypes.forEach(t => {
         const opt = document.createElement('option');
         opt.value = t;
@@ -256,6 +302,7 @@ typeSel.addEventListener('change', function () {
     const type = this.value.trim().toLowerCase();
     locSel.innerHTML = '<option value="">-- Select Room --</option>';
     roomHidden.value = '';
+    toggleCustomRoom(false);
 
     if (!type) {
         locSel.disabled = true;
@@ -267,12 +314,6 @@ typeSel.addEventListener('change', function () {
         return String(l.building_id) === String(bId) && locType === type;
     });
 
-    if (filtered.length === 0) {
-        locSel.innerHTML = '<option value="">No rooms available for this type</option>';
-        locSel.disabled = true;
-        return;
-    }
-
     filtered.forEach(l => {
         const opt = document.createElement('option');
         opt.value = l.id;
@@ -281,12 +322,31 @@ typeSel.addEventListener('change', function () {
         locSel.appendChild(opt);
     });
 
+    // Hamesha manually likhne ka option add karo
+    const otherOpt = document.createElement('option');
+    otherOpt.value = 'other';
+    otherOpt.textContent = 'Other (Type Room Number Manually)';
+    locSel.appendChild(otherOpt);
+
     locSel.disabled = false;
+
+    // Agar us type ka koi room mojood na ho to seedha manual input khol do
+    if (filtered.length === 0) {
+        locSel.value = 'other';
+        toggleCustomRoom(true);
+    }
 });
 
 locSel.addEventListener('change', function () {
-    const selectedOpt = this.options[this.selectedIndex];
-    roomHidden.value = selectedOpt && selectedOpt.dataset.room ? selectedOpt.dataset.room : '';
+    if (this.value === 'other') {
+        roomHidden.value = '';
+        toggleCustomRoom(true);
+        customRoomInput.focus();
+    } else {
+        toggleCustomRoom(false);
+        const selectedOpt = this.options[this.selectedIndex];
+        roomHidden.value = selectedOpt && selectedOpt.dataset.room ? selectedOpt.dataset.room : '';
+    }
 });
 </script>
 
