@@ -1,5 +1,5 @@
 <?php
-require_once 'includes/auth.php';
+require_once __DIR__ . '/include/auth.php';
 
 function getCount($conn, $sql) {
     $stmt = $conn->query($sql);
@@ -38,7 +38,7 @@ try {
     die("Database error: " . $e->getMessage());
 }
 
-require_once 'includes/header.php';
+require_once __DIR__ . '/include/header.php';
 ?>
 
 <section class="page-heading">
@@ -115,12 +115,12 @@ require_once 'includes/header.php';
                     <tr class="clickable-row"
                         onclick="window.location.href='complaint_details.php?id=<?= $row['id'] ?>'">
                         <td>#<?= $row['id'] ?></td>
-                        <td><?= htmlspecialchars($row['student_name']) ?></td>
-                        <td><?= htmlspecialchars($row['category']) ?></td>
-                        <td><?= htmlspecialchars($row['priority']) ?></td>
+                        <td><?= htmlspecialchars($row['student_name'] ?? '') ?></td>
+                        <td><?= htmlspecialchars($row['category'] ?? '') ?></td>
+                        <td><?= htmlspecialchars($row['priority'] ?? 'Normal') ?></td>
                         <td>
-                            <span class="status <?= strtolower(str_replace(' ', '-', $row['status'])) ?>">
-                                <?= htmlspecialchars($row['status']) ?>
+                            <span class="status <?= strtolower(str_replace(' ', '-', $row['status'] ?? '')) ?>">
+                                <?= htmlspecialchars($row['status'] ?? '') ?>
                             </span>
                         </td>
                         <td><?= date('d M Y', strtotime($row['created_at'])) ?></td>

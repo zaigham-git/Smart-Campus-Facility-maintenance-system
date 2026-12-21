@@ -1,17 +1,7 @@
 <?php
 ob_start();
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/includes/auth.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'maintenance') {
-    header("Location: ../login.php");
-    exit();
-}
-
-require_once __DIR__ . '/../config/db.php';
-
-$user_id = (int) $_SESSION['user_id'];
 $staff_name = $_SESSION['name'];
 
 try {
