@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/include/auth.php';
+require_once __DIR__ . '/includes/auth.php';
 
 function getCount($conn, $sql) {
     $stmt = $conn->query($sql);
