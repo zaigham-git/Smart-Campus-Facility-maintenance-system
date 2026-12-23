@@ -19,10 +19,10 @@ function sendOTPEmail($recipientEmail, $otp)
         $mail->SMTPAuth   = true;
 
         // Your Gmail Address
-        $mail->Username   = 'zaighamalvi.official@gmail.com';
+        $mail->Username   = 'smartcampusfacilitysystem@gmail.com';
 
         // Your Gmail App Password (bina spaces ke)
-        $mail->Password   = 'xhgkvcbhqvjwtype';
+        $mail->Password   = 'vapjhuxvxcrllblg';
 
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = 587;
